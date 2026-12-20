@@ -111,6 +111,11 @@ class IterationState:
     topo_score: float = 0.0
     sheaf_score: float = 1.0  # 1.0 = no sheaf issues; 0.0 = max rank
 
+    # Labelled-bench score (bench_gate.py). None = not measured (old fitness).
+    bench_rate: Optional[float] = None
+    bench_discriminating: int = 0
+    bench_rejected: list = field(default_factory=list)
+
     fitness: float = 0.0
     termination: Optional[str] = None
     adr_generated: Optional[str] = None
@@ -159,6 +164,23 @@ def compute_fitness(state: IterationState, initial_violations: int) -> float:
       topo_score (0.10):      graph topology health (β₁ Betti)
       avg_prompt_score (0.10): prompt quality → future improvement capacity
       sheaf_score (0.05):     Ȟ¹ rank reduction (interprocedural safety)
+
+    When the labelled bench was measured (state.bench_rate is not None), fitness is
+    0.8 x the above + 0.2 x bench_rate, and a vacuous checker (no seed with a quiet
+    original and a flagged broken copy) scores 0: fewer violations from a checker
+    that stopped seeing them must not count as progress.
+    """
+    base = _base_fitness(state, initial_violations)
+    if state.bench_rate is None:
+        return base
+    if state.bench_discriminating == 0:
+        return 0.0
+    return 0.8 * base + 0.2 * state.bench_rate
+
+
+def _base_fitness(state: IterationState, initial_violations: int) -> float:
+    """
+    The ADR-037 weights.
     """
     iv = max(initial_violations, 1)
     v_score = max(0.0, 1.0 - state.total_violations / iv)
@@ -1161,8 +1183,9 @@ class PactLoop:
                 print("\n[loop] ✓ PROVED_CLEAN — zero violations, Ȟ¹ rank = 0")
                 break
 
-            # ── HEAL ────────────────────────────────────────────────────────
+            # ── HEAL (gated by the labelled bench) ──────────────────────────
             print("\n[loop:heal]")
+            bench_before, snapshot = self._bench_snapshot()
             h_att, h_acc, h_orc = heal(
                 m.violations_doc,
                 self.target,
@@ -1173,6 +1196,10 @@ class PactLoop:
                 self.improve,
                 self.verbose,
             )
+            if bench_before is not None:
+                h_acc, h_orc = self._bench_gate(
+                    state, bench_before, snapshot, h_acc, h_orc
+                )
             state.heal_attempted = h_att
             state.heal_accepted = h_acc
             state.oracle_confirmed = h_orc
@@ -1255,6 +1282,58 @@ class PactLoop:
         print(f"\n{'═'*60}")
         print(result.summary())
         return result
+
+    # ── labelled-bench gate (bench_gate.py) ─────────────────────────────────
+    # Files whose edits change what pact's checkers report. When the loop runs on
+    # pact itself, heal may edit them; the bench decides whether an edit stays.
+    _CHECKER_FILES = ("flow_guard.py", "failure_mode.py")
+
+    def _bench_snapshot(self):
+        """Score the bench and snapshot checker sources, if the target is pact."""
+        bench = self.target / "bench" / "llm_choices" / "manifest.json"
+        if not bench.exists() or not (self.target / "flow_guard.py").exists():
+            return None, {}
+        try:
+            from .bench_gate import score
+        except ImportError:
+            from bench_gate import score  # type: ignore[no-redef]
+
+        snap = {
+            f: (self.target / f).read_text(encoding="utf-8")
+            for f in self._CHECKER_FILES
+            if (self.target / f).exists()
+        }
+        return score(self.target, self.target / "bench" / "llm_choices"), snap
+
+    def _bench_gate(self, state, before, snapshot, h_acc, h_orc):
+        """Re-score after heal; restore checker files if the bench got worse."""
+        try:
+            from .bench_gate import gate, score
+        except ImportError:
+            from bench_gate import gate, score  # type: ignore[no-redef]
+
+        after = score(self.target, self.target / "bench" / "llm_choices")
+        reasons = gate(before, after)
+        if reasons:
+            for f, text in snapshot.items():
+                (self.target / f).write_text(text, encoding="utf-8")
+            try:  # restored files must not be answered from stale scan caches
+                from .failure_mode import clear_file_caches
+
+                clear_file_caches()
+            except ImportError:
+                pass
+            state.bench_rejected = reasons
+            print(f"[loop:bench] heal reverted on checker files: {'; '.join(reasons)}")
+            after = before
+            h_acc, h_orc = 0, 0
+        state.bench_rate = after.rate
+        state.bench_discriminating = after.discriminating
+        print(
+            f"[loop:bench] {after.correct}/{after.total} labelled cases right, "
+            f"{after.discriminating}/{after.seeds} seeds discriminating"
+        )
+        return h_acc, h_orc
 
     def _save(self, states: list[IterationState]) -> None:
         out = self.output_dir / "loop_state.json"
