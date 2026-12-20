@@ -117,3 +117,19 @@ def test_loop_keeps_a_heal_that_leaves_the_bench_intact(tmp_path):
     assert loop._bench_gate(state, before, snap, 2, 1) == (2, 1)
     assert fg.read_text() == edited
     assert state.bench_rejected == [] and state.bench_rate == 1.0
+
+
+def test_tournament_scores_this_tree_and_a_missing_checker(tmp_path):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "_tournament", ROOT / "bench" / "tournament.py"
+    )
+    t = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(t)
+    here = t.score_tree(ROOT, None)
+    empty = t.score_tree(tmp_path, None)  # a branch with no flow_guard.py
+    assert here["bench"].correct == 360 and here["bench"].discriminating == 15
+    assert empty["bench"].vacuous
+    assert t.rank_key(here) > t.rank_key(empty)
+    assert gate(empty["bench"], here["bench"]) == []

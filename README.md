@@ -7,7 +7,7 @@
 
 **Structural verification for codebases AI builds.**
 
-Every finding pact reports comes with a **witness** — a concrete input, found by Z3, that triggers it — not a heuristic guess. Every fix pact applies is gated by a **verification oracle** before it lands — Z3, your test suite, a compiler, or a proof-assistant kernel — and is kept only if that oracle passes. *Structure proposes; the oracle disposes.* The guarantee is exactly as strong as the oracle you point it at: a test suite is necessary but not sufficient; a compiler or the Lean kernel certifies elaboration. That gate is the product; the checks are just the generator feeding it.
+Findings come from structural checks over your code. Where a check has a Z3 encoding (contracts, `pact heal`), Z3 supplies a concrete input that breaks it; the static checks are scored against labelled cases (`bench/llm_choices`), so a checker that goes quiet can't pass for one that sees. Every fix pact applies is gated by a **verification oracle** before it lands — Z3, your test suite, a compiler, or a proof-assistant kernel — and is kept only if that oracle passes. *Structure proposes; the oracle disposes.* The guarantee is exactly as strong as the oracle you point it at: a test suite is necessary but not sufficient; a compiler or the Lean kernel certifies elaboration. That gate is the product; the checks are just the generator feeding it.
 
 ---
 
@@ -102,7 +102,7 @@ Or directly:
 
 Linters match patterns. pact reasons about structure.
 
-`response.choices[0].message.content` is valid Python. It passes every linter. pact knows that `choices` is typed `Optional[list]` in the OpenAI SDK — the type says it can be an empty list — and that accessing `[0]` without a length check raises `IndexError` on content filtering. The linter sees a valid attribute access. pact sees a contract violation, and can prove it: Z3 will hand you the exact input that causes it.
+`response.choices[0].message.content` is valid Python. It passes every linter. pact knows that `choices` is typed `Optional[list]` in the OpenAI SDK — the type says it can be an empty list — and that accessing `[0]` without a length check raises `IndexError` on content filtering. The linter sees a valid attribute access. pact follows the branch conditions on the path to each read and flags the ones where nothing implies the list is non-empty (`llm_response_unguarded_flow`, scored in [docs/flow-guard.md](docs/flow-guard.md)).
 
 The difference matters more as AI writes more of your code. Linters were designed for human-paced codebases where the reviewer catches the structural mistakes. In the AI era, the reviewer is pact.
 
@@ -250,7 +250,7 @@ specgen.py      AST → TLA+ specification skeleton
 cli.py          Entry point
 ```
 
-Each violation pact reports is not a heuristic — it is Z3-satisfiable: there exists a concrete input that causes it. The interprocedural taint analysis tracks violations across file boundaries, resolving calls to their actual source files rather than guessing from function names.
+Static checks report candidates; Z3 adds a counterexample where a check has an encoding. Note that `pact --verify` for `llm_response_unguarded` re-checks the scanner's own facts: UNSAT means the scanner found nothing, not that every path was checked. `llm_response_unguarded_flow` judges the paths themselves. The interprocedural taint analysis tracks violations across file boundaries, resolving calls to their actual source files rather than guessing from function names.
 
 ---
 

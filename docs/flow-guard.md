@@ -52,3 +52,12 @@ Held out, that reached 7 of 8 agno bugs and 23 of 23 mem0 bugs with no false ala
 - **One function at a time**, plus one level of "returns a response built with a non-empty list". No facts come from callers, so these limits cause false alarms, never missed reads.
 - **OpenAI-style `choices` only.** Anthropic's `content[0]` and Gemini's `candidates` aren't covered yet. That's where a call graph earns its keep, because the field name doesn't announce a model response.
 - **`test_flow_guard.py` checks the whole bench.** Any change that makes the checker quieter on a broken guard, or louder on a safe one, fails CI.
+
+## Running branches against each other
+
+`python bench/tournament.py BRANCH ... --base main [--repos CAMEL AGNO MEM0] --merge`
+scores each branch's `flow_guard.py` on one fixed copy of the cases (so no branch can
+win by editing them), keeps the branches that pass the gate against the base, ranks them,
+then merges them in rank order onto a new local branch. Each merge is scored again and
+undone if the combined result is worse. Nothing is pushed.
+
