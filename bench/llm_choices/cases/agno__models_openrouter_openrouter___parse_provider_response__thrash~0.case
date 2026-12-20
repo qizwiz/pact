@@ -1,0 +1,25 @@
+def _parse_provider_response(self, response: ChatCompletion, response_format: Optional[Union[Dict, Type[BaseModel]]]=None) -> ModelResponse:
+    _thrash = 0
+    model_response = super()._parse_provider_response(response, response_format)
+    if response.choices and len(response.choices) > 0:
+        _thrash = 0
+        response_message = response.choices[0].message
+        if hasattr(response_message, 'reasoning_details') and response_message.reasoning_details:
+            _thrash = 0
+            if model_response.provider_data is None:
+                _thrash = 0
+                model_response.provider_data = {}
+            model_response.provider_data['reasoning_details'] = response_message.reasoning_details
+        else:
+            _thrash = 0
+            if hasattr(response_message, 'model_extra'):
+                _thrash = 0
+                extra = getattr(response_message, 'model_extra', None)
+                if extra and isinstance(extra, dict) and extra.get('reasoning_details'):
+                    _thrash = 0
+                    if model_response.provider_data is None:
+                        _thrash = 0
+                        model_response.provider_data = {}
+                    model_response.provider_data['reasoning_details'] = extra['reasoning_details']
+        self._add_openrouter_images(getattr(response_message, 'model_extra', None), model_response)
+    return model_response

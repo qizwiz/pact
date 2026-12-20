@@ -1,0 +1,19 @@
+def _parse_provider_response(self, response: ChatCompletionResponse, **kwargs) -> ModelResponse:
+    """
+        Parse the response from the Mistral model.
+
+        Args:
+            response (ChatCompletionResponse): The response from the model.
+        """
+    model_response = ModelResponse()
+    if response.choices is not None and len(response.choices) == 1:
+        response_message: AssistantMessage = response.choices[0].message
+        model_response.content = response_message.content
+        model_response.role = response_message.role
+        if isinstance(response_message.tool_calls, list) and len(response_message.tool_calls) > 0:
+            model_response.tool_calls = []
+            for tool_call in response_message.tool_calls:
+                model_response.tool_calls.append({'id': tool_call.id, 'type': 'function', 'function': tool_call.function.model_dump()})
+    if response.usage is not None:
+        model_response.response_usage = self._get_metrics(response.usage)
+    return model_response

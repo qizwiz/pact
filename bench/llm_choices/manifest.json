@@ -1,0 +1,2207 @@
+[
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__original.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-in-eq~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-in-eq~1.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-in-eq~2.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-in-eq~3.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-in-eq~4.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-in-eq~5.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-in-eq~6.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-out-eq~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-out-eq~1.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-out-eq~2.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-out-eq~3.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-out-eq~4.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-out-eq~5.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__mutate~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__mutate~1.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__mutate~2.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__mutate~3.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__mutate~4.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-alpha~chunk.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__thrash~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__original.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-in-eq~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-in-eq~1.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-in-eq~2.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-in-eq~3.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-in-eq~4.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-in-eq~5.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-in-eq~6.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-out-eq~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-out-eq~1.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-out-eq~2.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-out-eq~3.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-out-eq~4.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-out-eq~5.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__mutate~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__mutate~1.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__mutate~2.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__mutate~3.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__mutate~4.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-alpha~chunk.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__thrash~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__original.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-in-eq~0.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-in-eq~1.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-in-eq~2.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-in-eq~3.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-in-eq~4.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-in-eq~5.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-in-eq~6.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-out-eq~0.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-out-eq~1.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-out-eq~2.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-out-eq~3.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-out-eq~4.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-out-eq~5.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__mutate~0.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__mutate~1.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__mutate~2.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__mutate~3.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__mutate~4.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-alpha~response.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__thrash~0.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__original.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-in-eq~0.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-in-eq~1.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-in-eq~2.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-in-eq~3.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-in-eq~4.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-in-eq~5.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-in-eq~6.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-out-eq~0.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-out-eq~1.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-out-eq~2.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-out-eq~3.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-out-eq~4.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-out-eq~5.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__mutate~0.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__mutate~1.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__mutate~2.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__mutate~3.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__mutate~4.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-alpha~converted.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__thrash~0.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__original.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-in-eq~0.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-in-eq~1.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-in-eq~2.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-in-eq~3.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-in-eq~4.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-in-eq~5.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-in-eq~6.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-out-eq~0.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-out-eq~1.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-out-eq~2.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-out-eq~3.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-out-eq~4.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-out-eq~5.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__mutate~0.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__mutate~1.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__mutate~2.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__mutate~3.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__mutate~4.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-alpha~chunk.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__thrash~0.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__original.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-in-eq~0.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-in-eq~1.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-in-eq~2.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-in-eq~3.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-in-eq~4.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-in-eq~5.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-in-eq~6.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-out-eq~0.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-out-eq~1.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-out-eq~2.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-out-eq~3.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-out-eq~4.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-out-eq~5.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__mutate~0.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__mutate~1.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__mutate~2.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__mutate~3.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__mutate~4.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-alpha~chunk.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__thrash~0.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__original.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-in-eq~0.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-in-eq~1.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-in-eq~2.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-in-eq~3.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-in-eq~4.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-in-eq~5.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-in-eq~6.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-out-eq~0.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-out-eq~1.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-out-eq~2.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-out-eq~3.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-out-eq~4.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-out-eq~5.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__mutate~0.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__mutate~1.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__mutate~2.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__mutate~3.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__mutate~4.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-alpha~chunk.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__thrash~0.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__original.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-in-eq~0.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-in-eq~1.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-in-eq~2.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-in-eq~3.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-in-eq~4.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-in-eq~5.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-in-eq~6.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-out-eq~0.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-out-eq~1.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-out-eq~2.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-out-eq~3.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-out-eq~4.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-out-eq~5.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__mutate~0.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__mutate~1.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__mutate~2.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__mutate~3.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__mutate~4.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-alpha~response.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__thrash~0.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__original.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-in-eq~0.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-in-eq~1.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-in-eq~2.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-in-eq~3.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-in-eq~4.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-in-eq~5.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-in-eq~6.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-out-eq~0.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-out-eq~1.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-out-eq~2.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-out-eq~3.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-out-eq~4.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-out-eq~5.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__mutate~0.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__mutate~1.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__mutate~2.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__mutate~3.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__mutate~4.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-alpha~response_delta.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__thrash~0.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__original.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-in-eq~0.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-in-eq~1.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-in-eq~2.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-in-eq~3.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-in-eq~4.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-in-eq~5.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-in-eq~6.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-out-eq~0.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-out-eq~1.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-out-eq~2.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-out-eq~3.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-out-eq~4.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-out-eq~5.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__mutate~0.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__mutate~1.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__mutate~2.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__mutate~3.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__mutate~4.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-alpha~response_delta.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__thrash~0.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__original.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-in-eq~0.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-in-eq~1.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-in-eq~2.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-in-eq~3.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-in-eq~4.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-in-eq~5.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-in-eq~6.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-out-eq~0.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-out-eq~1.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-out-eq~2.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-out-eq~3.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-out-eq~4.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-out-eq~5.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__mutate~0.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__mutate~1.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__mutate~2.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__mutate~3.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__mutate~4.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-alpha~response.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__thrash~0.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__original.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-in-eq~0.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-in-eq~1.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-in-eq~2.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-in-eq~3.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-in-eq~4.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-in-eq~5.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-in-eq~6.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-out-eq~0.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-out-eq~1.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-out-eq~2.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-out-eq~3.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-out-eq~4.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-out-eq~5.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__mutate~0.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__mutate~1.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__mutate~2.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__mutate~3.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__mutate~4.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-alpha~response.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__thrash~0.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__original.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-in-eq~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-in-eq~1.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-in-eq~2.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-in-eq~3.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-in-eq~4.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-in-eq~5.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-in-eq~6.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-out-eq~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-out-eq~1.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-out-eq~2.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-out-eq~3.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-out-eq~4.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-out-eq~5.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__mutate~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__mutate~1.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__mutate~2.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__mutate~3.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__mutate~4.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-alpha~response.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__thrash~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__original.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-in-eq~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-in-eq~1.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-in-eq~2.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-in-eq~3.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-in-eq~4.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-in-eq~5.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-in-eq~6.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-out-eq~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-out-eq~1.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-out-eq~2.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-out-eq~3.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-out-eq~4.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-out-eq~5.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__mutate~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__mutate~1.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__mutate~2.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__mutate~3.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__mutate~4.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-alpha~response_delta.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__thrash~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__original.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "original",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-in-eq~0.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-in-eq~1.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-in-eq~2.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-in-eq~3.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-in-eq~4.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-in-eq~5.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-in-eq~6.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-in-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-out-eq~0.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-out-eq~1.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-out-eq~2.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-out-eq~3.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-out-eq~4.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-out-eq~5.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-out-eq",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__mutate~0.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__mutate~1.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__mutate~2.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__mutate~3.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__mutate~4.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "mutate",
+  "label": "BUG"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-alpha~response_delta.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-alpha",
+  "label": "SAFE"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__thrash~0.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "thrash",
+  "label": "SAFE"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-wild~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-wild~1.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__perturb-wild~2.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-wild~0.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-wild~1.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__perturb-wild~2.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-wild~0.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-wild~1.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__perturb-wild~2.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-wild~0.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-wild~1.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__perturb-wild~2.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-wild~0.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-wild~1.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__perturb-wild~2.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-wild~0.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-wild~1.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__thought_preserving_generator__perturb-wild~2.case",
+  "seed": "camel:camel/models/gemini_model.py:thought_preserving_generator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-wild~0.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-wild~1.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__perturb-wild~2.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-wild~0.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-wild~1.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__perturb-wild~2.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-wild~0.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-wild~1.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__perturb-wild~2.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-wild~0.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-wild~1.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "agno__models_litellm_chat___parse_provider_response_delta__perturb-wild~2.case",
+  "seed": "agno:models/litellm/chat.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-wild~0.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-wild~1.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__perturb-wild~2.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-wild~0.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-wild~1.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__perturb-wild~2.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-wild~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-wild~1.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__perturb-wild~2.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-wild~0.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-wild~1.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__perturb-wild~2.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-wild~0.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 1"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-wild~1.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) > 1"
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__perturb-wild~2.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "perturb-wild",
+  "label": "SAFE",
+  "form": "len({L}) == 2"
+ }
+]

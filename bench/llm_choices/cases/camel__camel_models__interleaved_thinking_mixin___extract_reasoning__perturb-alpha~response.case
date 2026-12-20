@@ -1,0 +1,12 @@
+def _extract_reasoning(self, zq_response_v2: ChatCompletion) -> Optional[Any]:
+    """Extract reasoning content from the model response.
+
+        Args:
+            response: The model response.
+
+        Returns:
+            The reasoning content if available, None otherwise.
+        """
+    if zq_response_v2.choices:
+        return getattr(zq_response_v2.choices[0].message, self._reasoning_field, None)
+    return None

@@ -1,0 +1,12 @@
+def _collect(self, zq_chunk_v2: ChatCompletionChunk) -> None:
+    self._id = self._id or getattr(zq_chunk_v2, 'id', '')
+    self._model = self._model or getattr(zq_chunk_v2, 'model', '')
+    if zq_chunk_v2.usage:
+        u = zq_chunk_v2.usage
+        self._usage = u.model_dump() if hasattr(u, 'model_dump') else u.dict()
+    if zq_chunk_v2.choices:
+        choice = zq_chunk_v2.choices[0]
+        if choice.delta and choice.delta.content:
+            self._content += choice.delta.content
+        if choice.finish_reason:
+            self._finish_reason = choice.finish_reason
