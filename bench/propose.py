@@ -1,0 +1,195 @@
+"""Ask a model for a better pact, aimed at grown cases the checker gets wrong.
+
+usage: python bench/propose.py OUT_DIR [--n 3]
+The model may change or add any file in the repo, tests and cases included. Each
+candidate is written to OUT_DIR/cand_<i>/files/<path> (+ prompt.md, response.md).
+Nothing the model writes is executed here: bench/judge.py runs candidates in a job with
+no secrets, grading them first with this checkout's tests and cases, then their own.
+Needs ANTHROPIC_API_KEY (or the PACT_LLM_* settings llm.py reads).
+"""
+
+from __future__ import annotations
+
+import ast
+import importlib
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+sys.path.insert(0, str(REPO.parent))
+llm = importlib.import_module(REPO.name + ".llm")
+sys.path.insert(0, str(REPO))
+from bench_gate import score  # noqa: E402
+
+
+def parse_files(text: str) -> dict[str, str]:
+    """Blocks of the form  === FILE: path ===  followed by a fenced code block."""
+    out = {}
+    for m in re.finditer(r"=== FILE: (.+?) ===\s*\n```[a-zA-Z]*\n(.*?)```", text, re.S):
+        out[m.group(1).strip()] = m.group(2)
+    return out
+
+
+def static_check(files: dict[str, str]) -> list[str]:
+    """Cheap first filter. The real judge runs the code in a job without secrets."""
+    if not files:
+        return ["no files returned"]
+    for rel, src in files.items():
+        if rel.startswith("/") or ".." in Path(rel).parts:
+            return [f"path outside the repo: {rel}"]
+        if rel.endswith(".py"):
+            try:
+                ast.parse(src)
+            except SyntaxError as e:
+                return [f"{rel} does not parse: {e}"]
+    fg = files.get("flow_guard.py")
+    if fg is not None:
+        tree = ast.parse(fg)
+        for name in ("check_source", "unsafe_reads", "check_file", "atom_fn"):
+            if not any(
+                isinstance(n, ast.FunctionDef) and n.name == name
+                for n in ast.walk(tree)
+            ):
+                return [f"flow_guard.py drops the public function {name}"]
+    return []
+
+
+def failing(bench: Path, root: Path, limit: int = 8):
+    fg_path = root / "flow_guard.py"
+    spec = importlib.util.spec_from_file_location("_fg_now", fg_path)
+    fg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fg)
+    man = json.loads((bench / "manifest.json").read_text())
+    bad = []
+    for c in man:
+        src = (bench / "cases" / c["case"]).read_text()
+        flagged = any(r["status"] == "unsafe" for r in fg.check_source(src))
+        if flagged != (c["label"] == "BUG"):
+            bad.append((c, src))
+    # spread the examples across families
+    bad.sort(key=lambda x: x[0]["family"])
+    picked, seen = [], {}
+    for c, src in bad:
+        if seen.get(c["family"], 0) < 2:
+            picked.append((c, src))
+            seen[c["family"]] = seen.get(c["family"], 0) + 1
+    return picked[:limit], len(bad)
+
+
+PROMPT = """You are improving pact's `flow_guard.py`, a static checker for Python code that
+flags `X.choices[0]` reads (LLM responses) on paths where the list is not known to be
+non-empty. Below is its full source, then cases it currently gets WRONG.
+
+Each case's label is known by construction:
+- SAFE: every `choices[0]` read only runs when the list has items. The checker must
+  report no read as "unsafe".
+- BUG: some read can run on an empty list. The checker must report at least one read
+  as "unsafe".
+
+Rules for your answer:
+- You may change or add ANY file in the pact repo (file list below). For each file,
+  write a line `=== FILE: relative/path.py ===` followed by its COMPLETE new contents in
+  one fenced block. Files you don't mention stay as they are.
+- Keep flow_guard.py's check_source, unsafe_reads, check_file and atom_fn working with
+  the same signatures: the rest of pact and the judge call them.
+- You may also add or change tests and bench cases. But tonight you are graded with
+  the repo's CURRENT tests, cases and scorer (test_*.py, conftest.py, bench_gate.py,
+  bench/), and then your own versions must pass too. Edits there count from tomorrow.
+- Generalize. Do not match on function names, variable names, file names or anything
+  specific to these cases: the judge also scores cases you have not seen, and the
+  existing 360-case bench must stay perfect, including every BUG case.
+- Prefer sound reasoning about what a condition implies on each path. A helper call
+  may count as a guard only if you can see that its body returns a value with the same
+  truth as its argument.
+
+{focus}
+
+### Files in the repo
+
+{listing}
+
+### flow_guard.py
+
+```python
+{source}
+```
+
+### Cases it gets wrong ({nbad} in total; up to {nshow} shown)
+
+{cases}
+"""
+
+
+def main(argv=None):
+    a = argv or sys.argv[1:]
+    out = Path(a[0])
+    n = int(a[a.index("--n") + 1]) if "--n" in a else 3
+    grown = HERE / "grown"
+    picked, nbad = failing(grown, REPO)
+    base = score(REPO, HERE / "llm_choices")
+    print(f"current: bench {base.correct}/{base.total}, grown wrong {nbad}")
+    if not picked:
+        print("nothing to improve on")
+        return 0
+    cases = "\n\n".join(
+        f"#### {c['family']} (label {c['label']})\n```python\n{src}```"
+        for c, src in picked
+    )
+    families = sorted({c["family"] for c, _ in picked})
+    listing = "\n".join(
+        sorted(
+            str(p.relative_to(REPO))
+            for p in REPO.rglob("*.py")
+            if ".git" not in p.parts and "cases" not in p.parts
+        )
+    )
+    client = llm.make_client()
+    model = llm.resolve_model(None)
+    for i in range(n):
+        fam = families[i % len(families)]
+        focus = (
+            f"This is attempt {i + 1} of {n}. Concentrate on the `{fam}` cases first."
+        )
+        prompt = PROMPT.format(
+            source=(REPO / "flow_guard.py").read_text(),
+            focus=focus,
+            nbad=nbad,
+            nshow=len(picked),
+            cases=cases,
+            listing=listing,
+        )
+        d = out / f"cand_{i}"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "prompt.md").write_text(prompt)
+        try:
+            msg = client.messages.create(
+                model=model,
+                max_tokens=32000,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            text = "".join(getattr(b, "text", "") for b in msg.content)
+        except Exception as e:  # one failed call should not stop the night
+            (d / "error.txt").write_text(repr(e))
+            print(f"cand_{i}: call failed: {e!r}")
+            continue
+        (d / "response.md").write_text(text)
+        files = parse_files(text)
+        problems = static_check(files)
+        if problems:
+            (d / "rejected.txt").write_text("\n".join(problems))
+            print(f"cand_{i}: rejected before judging: {problems}")
+            continue
+        for rel, src in files.items():
+            f = d / "files" / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(src)
+        print(f"cand_{i}: {len(files)} file(s): {sorted(files)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

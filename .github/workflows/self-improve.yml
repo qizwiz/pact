@@ -1,0 +1,112 @@
+name: Nightly self-improvement
+
+# Each night: grow new labelled cases, ask a model for better versions of pact (any
+# file, tests and cases included), judge them in a job with no secrets, and land the
+# winner on main. A candidate wins only if it scores strictly higher on the cases and
+# breaks nothing (see bench/judge.py). Nothing the model writes runs where a secret is.
+
+on:
+  schedule:
+    - cron: "23 8 * * *" # 2:23 AM US Central
+  workflow_dispatch:
+    inputs:
+      candidates:
+        description: "How many candidates to ask for"
+        default: "3"
+
+concurrency:
+  group: self-improve
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install anthropic z3-solver networkx
+      - name: Grow tonight's cases
+        run: |
+          NIGHT=$(date -u +%Y%m%d)
+          echo "NIGHT=$NIGHT" >> "$GITHUB_ENV"
+          python bench/grow.py --night "$NIGHT"
+      - name: Ask for candidates (no model output is executed here)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PACT_LLM_MODEL: ${{ vars.PACT_LLM_MODEL }}
+        run: python bench/propose.py candidates --n "${{ github.event.inputs.candidates || '3' }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proposals
+          path: |
+            candidates/
+            bench/grown/
+          include-hidden-files: false
+
+  judge:
+    needs: propose
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install z3-solver hypothesis pytest networkx requests anthropic pydriller python-dotenv
+      - uses: actions/download-artifact@v4
+        with:
+          name: proposals
+          path: proposals
+      - name: Use tonight's grown cases
+        run: rm -rf bench/grown && cp -r proposals/bench/grown bench/grown
+      - name: Judge candidates (model code runs here, with no secrets)
+        run: python bench/judge.py proposals/candidates result --night "$(date -u +%Y%m%d)"
+      - run: cat result/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Package what lands
+        run: |
+          mkdir -p result/files/bench
+          cp -r bench/grown result/files/bench/grown
+          cp result/ratchet.json result/files/bench/grown/ratchet.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: result
+          path: result/
+
+  land:
+    needs: judge
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: result
+          path: result
+      - name: Commit to main (copies files only; runs nothing from the candidate)
+        run: |
+          rsync -a --exclude='.git/' --exclude='.github/' result/files/ ./
+          git config user.name "pact-self-improve[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- . ':!result'
+          if git diff --cached --quiet; then
+            echo "nothing to land"; exit 0
+          fi
+          TITLE=$(grep -m1 '^Kept' result/report.md || echo "Grow cases; checker unchanged")
+          git commit -q -F - <<MSG
+          nightly: ${TITLE}
+
+          $(cat result/report.md)
+          MSG
+          for i in 1 2 3; do
+            git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1

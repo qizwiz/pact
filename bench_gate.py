@@ -15,6 +15,7 @@ engine: a change is kept only if it stays non-vacuous and discriminating.
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import json
 from dataclasses import dataclass, field
 from pathlib import Path

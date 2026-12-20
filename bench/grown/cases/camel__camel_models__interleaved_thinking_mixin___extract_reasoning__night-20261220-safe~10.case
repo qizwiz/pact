@@ -1,0 +1,15 @@
+def _has(v):
+    return bool(v)
+
+def _extract_reasoning(self, response: ChatCompletion) -> Optional[Any]:
+    """Extract reasoning content from the model response.
+
+        Args:
+            response: The model response.
+
+        Returns:
+            The reasoning content if available, None otherwise.
+        """
+    if _has(not not (_n := len(response.choices)) > 0):
+        return getattr(response.choices[0].message, self._reasoning_field, None)
+    return None

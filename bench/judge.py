@@ -1,0 +1,225 @@
+"""Judge candidate changes to pact; keep one only if it is strictly better and breaks nothing.
+
+usage: python bench/judge.py CANDIDATES_DIR RESULT_DIR [--night YYYYMMDD] [--no-tests]
+Run this in a job with NO secrets: it executes model-written code.
+
+Each candidate (CANDIDATES_DIR/cand_<i>/files/...) may change any file, tests and bench
+cases included. It is graded twice:
+  - against THIS checkout's yardstick (tests, bench data, scorer): its other files are
+    laid over a copy of this checkout and its versions of the yardstick are ignored;
+  - against its OWN yardstick: all its files laid over a copy, and the test suite run.
+So a candidate can add or fix cases, but can't relabel a case and win by it the same
+night; tomorrow its cases are the yardstick. It wins only if ALL hold:
+  1. bench/llm_choices: passes bench_gate.gate (non-vacuous, no seed lost, score not lower)
+  2. bench/grown: every case in the ratchet (bench/grown/ratchet.json) stays right, and
+     strictly more cases are right overall
+  3. held-out: cases grown for a night the proposer never saw (the day after --night)
+     score no lower than now
+  4. pact's full test suite passes, both with this checkout's tests and with its own
+The best winner's files (except .github/, which GitHub's job token can't push) go to
+RESULT_DIR/files/. RESULT_DIR/ratchet.json always
+records which grown cases the kept checker gets right, so later nights can't lose them.
+"""
+
+from __future__ import annotations
+
+import datetime
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+sys.path.insert(0, str(REPO))
+from bench_gate import gate, score  # noqa: E402
+
+GROWN = HERE / "grown"
+PROTECTED_DIRS = ("bench/llm_choices/", "bench/grown/", ".github/", ".git/")
+PROTECTED_FILES = ("bench_gate.py", "conftest.py", "bench/judge.py", "bench/grow.py")
+
+
+def protected(rel: str) -> bool:
+    name = rel.rsplit("/", 1)[-1]
+    return (
+        rel.startswith(PROTECTED_DIRS)
+        or rel in PROTECTED_FILES
+        or (name.startswith("test_") and name.endswith(".py"))
+    )
+
+
+def candidate_files(cand: Path) -> dict[str, Path]:
+    """Every file the candidate wrote, except .git/ and .github/."""
+    root = cand / "files"
+    if not root.is_dir():
+        return {}
+    files = {str(f.relative_to(root)): f for f in root.rglob("*") if f.is_file()}
+    return {
+        rel: f for rel, f in files.items() if not rel.startswith((".git/", ".github/"))
+    }
+
+
+def build_tree(base: Path, files: dict[str, Path]) -> Path:
+    tree = base / REPO.name
+    shutil.copytree(REPO, tree, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+    for rel, f in files.items():
+        dst = tree / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(f, dst)
+    return tree
+
+
+def _load(fg_path: Path):
+    spec = importlib.util.spec_from_file_location(f"_fg_{abs(hash(fg_path))}", fg_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def right_cases(fg, bench: Path) -> set[str]:
+    man = json.loads((bench / "manifest.json").read_text())
+    ok = set()
+    for c in man:
+        try:
+            src = (bench / "cases" / c["case"]).read_text()
+            flagged = any(r["status"] == "unsafe" for r in fg.check_source(src))
+        except Exception:
+            continue
+        if flagged == (c["label"] == "BUG"):
+            ok.add(c["case"])
+    return ok
+
+
+def run_tests(tree: Path) -> str | None:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not any(s in k.upper() for s in ("KEY", "TOKEN", "SECRET", "PASSWORD"))
+    }
+    env["PYTHONPATH"] = str(tree)
+    t = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"]
+        + ["--ignore=go", "--ignore=test_go_checker.py"],
+        cwd=tree,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=1800,
+    )
+    if t.returncode == 0:
+        return None
+    tail = (t.stdout.strip().splitlines() or ["(no output)"])[-1]
+    return "test suite fails: " + tail[:200]
+
+
+def judge_one(tree: Path, held: Path, now: dict, tests: bool) -> tuple[list, dict]:
+    try:
+        fg = _load(tree / "flow_guard.py")
+    except Exception as e:
+        return [f"flow_guard does not import: {e!r}"], {}
+
+    def checker(src):
+        return any(r["status"] == "unsafe" for r in fg.check_source(src))
+
+    reasons = list(
+        gate(now["base"], score(bench=HERE / "llm_choices", checker=checker))
+    )
+    grown = right_cases(fg, GROWN)
+    lost = sorted(now["ratchet"] - grown)
+    if lost:
+        reasons.append(f"loses {len(lost)} grown case(s) the ratchet holds: {lost[:3]}")
+    if len(grown) <= len(now["grown"]):
+        reasons.append(f"grown cases right {len(grown)}, not above {len(now['grown'])}")
+    held_ok = right_cases(fg, held)
+    if len(held_ok) < len(now["held"]):
+        reasons.append(f"held-out right fell {len(now['held'])} -> {len(held_ok)}")
+    if not reasons and tests:
+        r = run_tests(tree)
+        if r:
+            reasons.append(r)
+    return reasons, {"grown": len(grown), "held": len(held_ok), "right": grown}
+
+
+def main(argv=None):
+    a = argv or sys.argv[1:]
+    cands, result = Path(a[0]), Path(a[1])
+    today = datetime.date.today().strftime("%Y%m%d")
+    night = a[a.index("--night") + 1] if "--night" in a else today
+    tests = "--no-tests" not in a
+    result.mkdir(parents=True, exist_ok=True)
+
+    nxt = datetime.datetime.strptime(night, "%Y%m%d") + datetime.timedelta(days=1)
+    held = Path(tempfile.mkdtemp()) / "held"
+    sys.path.insert(0, str(HERE))
+    import grow  # noqa: E402
+
+    grow.nightly(held, nxt.strftime("%Y%m%d"), 24)
+
+    cur = _load(REPO / "flow_guard.py")
+    rat_path = GROWN / "ratchet.json"
+    ratchet = (
+        set(json.loads(rat_path.read_text())["right"]) if rat_path.exists() else set()
+    )
+    now = {
+        "base": score(REPO, HERE / "llm_choices"),
+        "grown": right_cases(cur, GROWN),
+        "held": right_cases(cur, held),
+        "ratchet": ratchet,
+    }
+    lines = [
+        f"# Nightly self-improvement {night}",
+        "",
+        f"current: bench {now['base'].correct}/{now['base'].total}, "
+        f"grown right {len(now['grown'])}, held-out right {len(now['held'])}",
+        "",
+    ]
+    winners = []
+    work = Path(tempfile.mkdtemp())
+    for d in sorted(p for p in cands.glob("cand_*") if p.is_dir()):
+        files = candidate_files(d)
+        if not files:
+            notes = [f for f in (d / "rejected.txt", d / "error.txt") if f.exists()]
+            why = notes[0].read_text().strip() if notes else "no unprotected changes"
+            lines.append(f"- {d.name}: skipped ({why[:200]})")
+            continue
+        code = {rel: f for rel, f in files.items() if not protected(rel)}
+        tree = build_tree(work / d.name / "graded", code)
+        reasons, m = judge_one(tree, held, now, tests)
+        if not reasons and tests and len(code) < len(files):
+            own = build_tree(work / d.name / "own", files)
+            r = run_tests(own)
+            if r:
+                reasons.append("with its own tests and cases: " + r)
+        if reasons:
+            lines.append(f"- {d.name}: rejected ({'; '.join(reasons)})")
+        else:
+            lines.append(
+                f"- {d.name}: passes (grown right {m['grown']}, held-out {m['held']}; "
+                f"files {sorted(files)})"
+            )
+            winners.append((m["grown"], m["held"], d.name, files, m["right"]))
+    keep = now["grown"]
+    if winners:
+        winners.sort(key=lambda w: (w[0], w[1]), reverse=True)
+        g, h, name, files, keep = winners[0]
+        for rel, f in files.items():
+            dst = result / "files" / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(f, dst)
+        lines += ["", f"Kept {name}: grown right {len(now['grown'])} -> {g}."]
+    else:
+        lines += ["", "No candidate passed; pact stays as it is."]
+    (result / "ratchet.json").write_text(
+        json.dumps({"night": night, "right": sorted(keep)}, indent=1) + "\n"
+    )
+    (result / "report.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
