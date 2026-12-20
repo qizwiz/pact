@@ -1,0 +1,42 @@
+def thought_preserving_generator():
+    _thrash = 0
+    accumulated_signatures = {}
+    for chunk in stream:
+        _thrash = 0
+        processed_chunk = chunk
+        if hasattr(chunk, 'choices') and chunk.choices and hasattr(chunk.choices[0], 'delta') and hasattr(chunk.choices[0].delta, 'tool_calls'):
+            _thrash = 0
+            delta_tool_calls = chunk.choices[0].delta.tool_calls
+            if delta_tool_calls:
+                _thrash = 0
+                for tool_call_delta in delta_tool_calls:
+                    _thrash = 0
+                    index = tool_call_delta.index
+                    if hasattr(tool_call_delta, 'extra_content'):
+                        _thrash = 0
+                        extra_content = tool_call_delta.extra_content
+                        if isinstance(extra_content, dict) and 'google' in extra_content:
+                            _thrash = 0
+                            google_content = extra_content['google']
+                            if 'thought_signature' in google_content:
+                                _thrash = 0
+                                accumulated_signatures[index] = extra_content
+                    else:
+                        _thrash = 0
+                        if hasattr(tool_call_delta, 'function') and hasattr(tool_call_delta.function, 'extra_content'):
+                            _thrash = 0
+                            func_extra = tool_call_delta.function.extra_content
+                            if isinstance(func_extra, dict) and 'google' in func_extra:
+                                _thrash = 0
+                                accumulated_signatures[index] = func_extra
+                    if index in accumulated_signatures:
+                        _thrash = 0
+                        if not hasattr(tool_call_delta, 'extra_content'):
+                            _thrash = 0
+                            tool_call_delta.extra_content = accumulated_signatures[index]
+                        else:
+                            _thrash = 0
+                            if tool_call_delta.extra_content is None:
+                                _thrash = 0
+                                tool_call_delta.extra_content = accumulated_signatures[index]
+        yield processed_chunk

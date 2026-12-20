@@ -1,0 +1,29 @@
+# file	lines	site	verdict	reason (read by hand; criteria in WRITEUP.md)
+camel/schemas/openai_converter.py	113	S01	BUG	beta.chat.completions.parse() result indexed with no check; empty choices -> IndexError, message None -> AttributeError
+camel/agents/chat_agent.py	4034	S02	BUG	_handle_batch_response loops choices safely, then indexes choices[0] with no check; base_model's thinking post-processor passes empty-choice responses through unchanged
+camel/agents/chat_agent.py	4595	S03	handled	inside try / except Exception that yields an error response
+camel/agents/chat_agent.py	4716	S04	guarded	if has_choices (bool(chunk.choices ...)) just above
+camel/agents/chat_agent.py	5623	S05	handled	async twin of S03, same try / except Exception
+camel/agents/chat_agent.py	5844	S06	guarded	async twin of S04
+camel/models/gemini_model.py	584,585,587	S07	guarded	hasattr(chunk,'choices') and chunk.choices and ... in the same condition
+camel/models/gemini_model.py	674,675,677	S08	guarded	async twin of S07
+camel/models/_interleaved_thinking_mixin.py	79	S09	guarded	if response.choices: on line 77; getattr(...,None) on the message is also None-safe
+camel/models/base_model.py	89	S10	guarded	if chunk.choices: on line 88
+camel/models/base_model.py	1009,1011,1012,1013,1014,1016	S11	BUG	_to_chat_completion indexes ParsedChatCompletion.choices[0] six times with no check
+camel/models/reka_model.py	298	S12	safe	openai_response is built by camel's own converter with exactly one choice
+camel/models/reka_model.py	357	S13	safe	same as S12
+camel/models/anthropic_model.py	1431	S14	guarded	if converted.choices: on line 1430
+camel/models/anthropic_model.py	1472	S15	guarded	if converted.choices: on line 1471
+camel/models/openai_audio_models.py	341	S16	handled	inside try / except Exception that re-raises a clear error (note: a None content becomes the string "None")
+camel/models/samba_model.py	288	S17	BUG	SambaNova raw response indexed for AgentOps event with no check (only runs when AgentOps is installed)
+camel/models/samba_model.py	341	S18	BUG	same as S17, second sync path
+camel/models/samba_model.py	525	S19	BUG	same as S17, async path
+camel/models/samba_model.py	578	S20	BUG	same as S17, second async path
+camel/models/mistral_model.py	162,163,174	S21	guarded	response.choices and response.choices[0].message and ... on line 161
+camel/models/mistral_model.py	181,183,184,188,190	S22	BUG	_to_openai_response indexes Mistral's raw response.choices[0] with no check when there are no tool calls
+camel/models/mistral_model.py	334	S23	safe	openai_response comes from _to_openai_response, which always builds one choice
+camel/models/mistral_model.py	398	S24	safe	same as S23
+camel/models/reward/nemotron_model.py	105,106	S25	guarded	if choices and choices[0].logprobs in the same expression
+camel/models/cohere_model.py	169	S26	not code	a comment
+camel/models/cohere_model.py	375	S27	safe	openai_response built by camel's converter with choices=[choice]
+camel/models/cohere_model.py	445	S28	safe	same as S27

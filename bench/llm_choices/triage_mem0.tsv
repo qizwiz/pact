@@ -1,0 +1,25 @@
+# Triage done by reading the code before running either tool on mem0. Paths under mem0/.
+# Every provider copies one _parse_response with no check; the tools branch and the plain branch are separate sites.
+llms/deepseek.py	56,60,61	M-deepseek-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/deepseek.py	71	M-deepseek-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/lmstudio.py	56,60,61	M-lmstudio-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/lmstudio.py	71	M-lmstudio-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/minimax.py	60,64,65	M-minimax-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/minimax.py	75	M-minimax-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/openai.py	68,72,73	M-openai-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/openai.py	83	M-openai-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/azure_openai.py	106,110,111	M-azure_openai-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/azure_openai.py	121	M-azure_openai-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/vllm.py	55,59,60	M-vllm-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/vllm.py	70	M-vllm-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/litellm.py	36,40,41	M-litellm-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/litellm.py	51	M-litellm-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/together.py	38,42,43	M-together-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/together.py	53	M-together-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/azure_openai_structured.py	138,142,143	M-azure_openai_structured-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/azure_openai_structured.py	153	M-azure_openai_structured-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/groq.py	59,63,64	M-groq-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/groq.py	74	M-groq-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/xai.py	56,60,61	M-xai-tools	BUG	_parse_response tools branch reads choices[0] with no check
+llms/xai.py	71	M-xai-plain	BUG	_parse_response plain branch returns choices[0].message.content with no check
+llms/openai_structured.py	49	M-openai_structured	BUG	structured .parse() result read with no check

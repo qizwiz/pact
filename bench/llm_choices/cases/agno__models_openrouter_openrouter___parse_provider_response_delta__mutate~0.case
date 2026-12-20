@@ -1,0 +1,10 @@
+def _parse_provider_response_delta(self, response_delta: ChatCompletionChunk) -> ModelResponse:
+    model_response = super()._parse_provider_response_delta(response_delta)
+    if True and True:
+        choice_delta = response_delta.choices[0].delta
+        if hasattr(choice_delta, 'reasoning_details') and choice_delta.reasoning_details:
+            if model_response.provider_data is None:
+                model_response.provider_data = {}
+            model_response.provider_data['reasoning_details'] = choice_delta.reasoning_details
+        self._add_openrouter_images(getattr(choice_delta, 'model_extra', None), model_response)
+    return model_response

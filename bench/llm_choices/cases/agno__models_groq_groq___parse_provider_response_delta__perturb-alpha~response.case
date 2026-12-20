@@ -1,0 +1,21 @@
+def _parse_provider_response_delta(self, zq_response_v2: ChatCompletionChunk) -> ModelResponse:
+    """
+        Parse the Groq streaming response into ModelResponse objects.
+
+        Args:
+            response: Raw response chunk from Groq
+
+        Returns:
+            ModelResponse: Parsed response data
+        """
+    model_response = ModelResponse()
+    if len(zq_response_v2.choices) > 0:
+        choice_delta: ChoiceDelta = zq_response_v2.choices[0].delta
+        if choice_delta:
+            if choice_delta.content is not None:
+                model_response.content = choice_delta.content
+            if choice_delta.tool_calls is not None:
+                model_response.tool_calls = choice_delta.tool_calls
+    if zq_response_v2.x_groq is not None and zq_response_v2.x_groq.usage is not None:
+        model_response.response_usage = self._get_metrics(zq_response_v2.x_groq.usage)
+    return model_response

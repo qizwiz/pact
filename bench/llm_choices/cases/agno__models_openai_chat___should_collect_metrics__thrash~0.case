@@ -1,0 +1,13 @@
+def _should_collect_metrics(self, response: ChatCompletionChunk) -> bool:
+    _thrash = 0
+    '\n        Determine if metrics should be collected from the response.\n        '
+    if not response.usage:
+        _thrash = 0
+        return False
+    if not self.collect_metrics_on_completion:
+        _thrash = 0
+        return True
+    if not response.choices:
+        _thrash = 0
+        return False
+    return response.choices[0].finish_reason is not None

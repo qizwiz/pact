@@ -1,0 +1,23 @@
+# Triage done by reading the code before running either tool on agno. Paths under agno/libs/agno/agno/.
+# Rule: a handler in the same function counts as handled; a catch-all in the caller does not (OpenAI-style models here wrap parsing in except Exception -> ModelProviderError, so these fail one step with "list index out of range" rather than crashing the process).
+models/perplexity/perplexity.py	123	A01	BUG	non-stream parse reads choices[0] with only an error-field check
+models/perplexity/perplexity.py	163	A02	guarded	if response_delta.choices and len(...) > 0
+models/mistral/mistral.py	346	A03	guarded	if response.choices is not None and len(response.choices) > 0
+models/mistral/mistral.py	377	A04	BUG	stream delta reads response_delta.data.choices[0] with no check
+models/litellm/chat.py	362	A05	BUG	non-stream parse reads choices[0] with no check
+models/litellm/chat.py	391	A06	guarded	hasattr(...) and len(response_delta.choices) > 0
+models/huggingface/huggingface.py	439	A07	BUG	non-stream parse reads choices[0] with no check
+models/huggingface/huggingface.py	474	A08	guarded	if response_delta.choices and len(...) > 0
+models/groq/groq.py	499	A09	BUG	non-stream parse reads choices[0] with no check
+models/groq/groq.py	535	A10	guarded	if len(response.choices) > 0
+models/azure/ai_foundry.py	367	A11	handled	same-function try / except Exception re-raised as ModelProviderError
+models/azure/ai_foundry.py	448	A12	guarded	if response_delta.choices and len(...) > 0 (also inside try)
+models/cerebras/cerebras.py	458	A13	BUG	non-stream parse reads choices[0] with no check
+models/cerebras/cerebras.py	508	A14	BUG	stream parse checks only "is not None"; an empty list still raises IndexError
+models/openai/chat.py	819	A15	guarded	if not response.choices: return False just above
+models/openai/chat.py	839	A16	BUG	non-stream parse reads choices[0] with only an error-field check (shared by many OpenAI-compatible models)
+models/openai/chat.py	935	A17	guarded	if response_delta.choices and len(...) > 0
+models/openrouter/openrouter.py	135	A18	guarded	if response.choices and len(...) > 0
+models/openrouter/openrouter.py	156	A19	guarded	if response_delta.choices and len(...) > 0
+tools/models/morph.py	127	A20	guarded	response.choices and response.choices[0]... in the same condition
+tools/models/morph.py	128	A21	guarded	inside that if

@@ -3074,6 +3074,58 @@ SHEAF_LLM_UNGUARDED = FailureMode(
 
 
 # ---------------------------------------------------------------------------
+# Failure mode: llm_response_unguarded_flow (branch conditions)
+#
+# Same bug class as llm_response_unguarded, judged by what the branch
+# conditions mean on each path (flow_guard.py) instead of whether the
+# variable's name appears in an if-test. Every `X.choices[0]` read is a source.
+# Scored against labelled cases in bench/llm_choices (docs/flow-guard.md).
+# ---------------------------------------------------------------------------
+
+
+@functools.lru_cache(maxsize=None)
+def _scan_file_llm_response_flow(path: str) -> list[FailureEvidence]:
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            if "choices" not in fh.read():
+                return []
+    except OSError:
+        return []
+    try:
+        from .flow_guard import unsafe_reads as _unsafe
+    except ImportError:
+        try:
+            from flow_guard import unsafe_reads as _unsafe  # type: ignore[no-redef]
+        except ImportError:
+            return []
+    return [
+        FailureEvidence(
+            mode_name="llm_response_unguarded_flow",
+            file=path,
+            line=r["line"],
+            call=r["code"],
+            message=(
+                f"'{r['code']}' is read on a path where the list is not known to be "
+                "non-empty — an empty or filtered LLM response raises IndexError here"
+            ),
+            spec_id="openai-chat#choices-nonempty",
+        )
+        for r in _unsafe(path)
+    ]
+
+
+LLM_RESPONSE_UNGUARDED_FLOW = FailureMode(
+    name="llm_response_unguarded_flow",
+    description=(
+        "`X.choices[0]` read on a path where no branch condition implies the list is "
+        "non-empty (path-sensitive; conditions judged by evaluating them on [])."
+    ),
+    check=None,
+    file_check=_scan_file_llm_response_flow,
+)
+
+
+# ---------------------------------------------------------------------------
 # json_loads_unguarded — json.loads() without try/except catching decode errors
 # ---------------------------------------------------------------------------
 
@@ -3380,6 +3432,7 @@ DEFAULT_MODES: list[FailureMode] = [
     FALSY_OR_ZERO_ELISION,
     SUBPROCESS_EXIT_CODE_UNCHECKED,
     SHEAF_LLM_UNGUARDED,
+    LLM_RESPONSE_UNGUARDED_FLOW,
     JSON_LOADS_UNGUARDED,
     TIMEOUT_NOT_SET,
     EAGER_ANY_GUARD,
@@ -3398,6 +3451,7 @@ _CACHED_SCANNERS = [
     _scan_file_falsy_or_zero_elision,
     _scan_file_subprocess_exit_code,
     _scan_file_sheaf_llm_unguarded,
+    _scan_file_llm_response_flow,
     _scan_file_json_loads_unguarded,
     _scan_file_timeout_not_set,
     _scan_file_eager_any_guard,

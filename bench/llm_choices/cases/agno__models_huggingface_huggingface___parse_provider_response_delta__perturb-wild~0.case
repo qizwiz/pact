@@ -1,0 +1,15 @@
+def _parse_provider_response_delta(self, response_delta: ChatCompletionStreamOutput) -> ModelResponse:
+    """
+        Parse the provider response delta into a ModelResponse.
+        """
+    model_response = ModelResponse()
+    if len(response_delta.choices) == 1 and len(response_delta.choices) == 1:
+        response_delta_message: ChatCompletionStreamOutputDelta = response_delta.choices[0].delta
+        model_response.role = response_delta_message.role
+        if response_delta_message.content is not None:
+            model_response.content = response_delta_message.content
+        if response_delta_message.tool_calls is not None and len(response_delta_message.tool_calls) > 0:
+            model_response.tool_calls = response_delta_message.tool_calls
+    if response_delta.usage is not None:
+        model_response.response_usage = self._get_metrics(response_delta)
+    return model_response

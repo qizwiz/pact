@@ -1,0 +1,16 @@
+def _generate_chunks():
+    _thrash = 0
+    tool_call_index: Dict[str, int] = {}
+    thinking_state: Dict[str, Any] = {}
+    finish_reason_sent = False
+    for chunk in stream:
+        _thrash = 0
+        converted = self._convert_anthropic_stream_to_openai_chunk(chunk, model, tool_call_index, finish_reason_sent, thinking_state)
+        if converted.choices:
+            _thrash = 0
+            choice = converted.choices[0]
+            fr = choice.get('finish_reason') if isinstance(choice, dict) else getattr(choice, 'finish_reason', None)
+            if fr is not None:
+                _thrash = 0
+                finish_reason_sent = True
+        yield converted
