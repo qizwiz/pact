@@ -884,6 +884,190 @@ def _is_probe_stmt(stmt: object) -> bool:
     return False
 
 
+# ---------------------------------------------------------------------------
+# Shared context for the "unchecked" checks: what a finding's own function does
+# with the value afterwards. Learned from pact's findings on its own code, settled
+# against each module's stated intent (bench/self).
+# ---------------------------------------------------------------------------
+
+
+def _parent_map(tree: pyast.AST) -> dict:
+    parents: dict = {}
+    for node in pyast.walk(tree):
+        for child in pyast.iter_child_nodes(node):
+            parents[child] = node
+    return parents
+
+
+def _enclosing_function(node, parents):
+    cur = node
+    while cur in parents:
+        cur = parents[cur]
+        if isinstance(cur, (pyast.FunctionDef, pyast.AsyncFunctionDef)):
+            return cur
+    return None
+
+
+def _in_test_function(node, parents) -> bool:
+    """A test expects to crash on bad data: that is how it fails."""
+    fn = _enclosing_function(node, parents)
+    while fn is not None:
+        if fn.name.startswith("test_"):
+            return True
+        fn = _enclosing_function(fn, parents)
+    return False
+
+
+def _names_in(expr) -> set:
+    return {n.id for n in pyast.walk(expr) if isinstance(n, pyast.Name)}
+
+
+def _assigned_values(fn) -> dict:
+    """name -> list of expressions assigned to it in fn (simple `x = ...` only)."""
+    out: dict = {}
+    for n in pyast.walk(fn):
+        if isinstance(n, pyast.Assign):
+            for t in n.targets:
+                if isinstance(t, pyast.Name):
+                    out.setdefault(t.id, []).append(n.value)
+        elif isinstance(n, pyast.AnnAssign) and isinstance(n.target, pyast.Name):
+            if n.value is not None:
+                out.setdefault(n.target.id, []).append(n.value)
+    return out
+
+
+def _reads_outcome_after(fn, name: str, line: int) -> bool:
+    """After `line`, fn reads name.returncode (or .poll()), or tests the command's
+    output (name.stdout / .stderr, or a value built from them) in a condition:
+    an if, while, assert or conditional expression. Only returning or printing the
+    output is not a test of it."""
+    derived = {name}
+    changed = True
+    while changed:
+        changed = False
+        for n in pyast.walk(fn):
+            if isinstance(n, pyast.Assign) and getattr(n, "lineno", 0) > line:
+                if _mentions_output(n.value, derived) or (
+                    _names_in(n.value) & (derived - {name})
+                ):
+                    for t in n.targets:
+                        if isinstance(t, pyast.Name) and t.id not in derived:
+                            derived.add(t.id)
+                            changed = True
+    for n in pyast.walk(fn):
+        if getattr(n, "lineno", 0) <= line:
+            continue
+        if (
+            isinstance(n, pyast.Attribute)
+            and n.attr in ("returncode", "poll")
+            and isinstance(n.value, pyast.Name)
+            and n.value.id == name
+        ):
+            return True
+        test = None
+        if isinstance(n, (pyast.If, pyast.While, pyast.IfExp)):
+            test = n.test
+        elif isinstance(n, pyast.Assert):
+            test = n.test
+        if test is not None and (
+            _mentions_output(test, derived) or (_names_in(test) & (derived - {name}))
+        ):
+            return True
+    return False
+
+
+def _mentions_output(expr, names) -> bool:
+    return any(
+        isinstance(n, pyast.Attribute)
+        and n.attr in ("stdout", "stderr")
+        and isinstance(n.value, pyast.Name)
+        and n.value.id in names
+        for n in pyast.walk(expr)
+    )
+
+
+def _checks_output_file_after(fn, call, line: int) -> bool:
+    """The command is told about a path (directly or through a value built from it)
+    and the function tests that path with .exists() afterwards: success is read
+    from the file the command writes, not from its exit code."""
+    values = _assigned_values(fn)
+    reach = _names_in(call)
+    for name in list(reach):
+        for v in values.get(name, []):
+            reach |= _names_in(v)
+    for n in pyast.walk(fn):
+        if getattr(n, "lineno", 0) <= line or not isinstance(n, pyast.Call):
+            continue
+        f = n.func
+        if (
+            isinstance(f, pyast.Attribute)
+            and f.attr == "exists"
+            and isinstance(f.value, pyast.Name)
+            and f.value.id in reach
+        ):
+            return True
+        if (
+            isinstance(f, pyast.Attribute)
+            and f.attr == "exists"
+            and pyast.unparse(f.value) == "os.path"
+            and n.args
+            and isinstance(n.args[0], pyast.Name)
+            and n.args[0].id in reach
+        ):
+            return True
+    return False
+
+
+def _json_literal_path(expr, values) -> bool:
+    """expr (or what its names were assigned) names a .json/.jsonl file literally."""
+    todo, seen = [expr], set()
+    while todo:
+        e = todo.pop()
+        for n in pyast.walk(e):
+            if (
+                isinstance(n, pyast.Constant)
+                and isinstance(n.value, str)
+                and n.value.endswith((".json", ".jsonl"))
+            ):
+                return True
+            if isinstance(n, pyast.Name) and n.id not in seen:
+                seen.add(n.id)
+                todo.extend(values.get(n.id, []))
+    return False
+
+
+def _json_source_is_own(arg, fn, line: int) -> bool:
+    """The text json.loads parses is the program's own data: a .json file it
+    addresses by name, or the stdout of a command whose exit code it checked
+    before parsing."""
+    if fn is None:
+        return False
+    values = _assigned_values(fn)
+    if (
+        isinstance(arg, pyast.Call)
+        and isinstance(arg.func, pyast.Attribute)
+        and arg.func.attr in ("read_text", "read")
+        and _json_literal_path(arg.func.value, values)
+    ):
+        return True
+    if (
+        isinstance(arg, pyast.Attribute)
+        and arg.attr == "stdout"
+        and isinstance(arg.value, pyast.Name)
+    ):
+        name = arg.value.id
+        for n in pyast.walk(fn):
+            if (
+                isinstance(n, pyast.Attribute)
+                and n.attr == "returncode"
+                and isinstance(n.value, pyast.Name)
+                and n.value.id == name
+                and getattr(n, "lineno", 10**9) < line
+            ):
+                return True
+    return False
+
+
 @functools.lru_cache(maxsize=None)
 def _scan_file_bare_except(path: str) -> list[FailureEvidence]:
     """File-level scan for bare except: and silent except Exception: pass."""
@@ -902,6 +1086,7 @@ def _scan_file_bare_except(path: str) -> list[FailureEvidence]:
         for child in _ast.iter_child_nodes(node):  # type: ignore[arg-type]
             parent_map[id(child)] = node
 
+    node_parents = _parent_map(tree)
     source_lines = source.splitlines()
     evidence = []
     for node in _ast.walk(tree):
@@ -945,6 +1130,10 @@ def _scan_file_bare_except(path: str) -> list[FailureEvidence]:
                 )
             )
             if not is_silent:
+                continue
+            # A test that swallows an exception and then asserts is checking a
+            # fallback on purpose.
+            if _in_test_function(node, node_parents):
                 continue
             # ADR-011 exclusion 1: nested last-resort handler.
             # `except Exception: pass` inside another except body is an intentional
@@ -2904,6 +3093,8 @@ def _scan_file_subprocess_exit_code(path: str) -> list[FailureEvidence]:
     results: list[FailureEvidence] = []
     source_lines = source.splitlines()
 
+    sub_parents = _parent_map(tree)
+
     # Collect all Name/Attribute nodes that access .returncode or .poll() in the file.
     # We use this for the assigned-variable safe path.
     returncode_names: set[str] = set()
@@ -2933,6 +3124,35 @@ def _scan_file_subprocess_exit_code(path: str) -> list[FailureEvidence]:
             for kw in node.keywords
         ):
             continue
+        # check=<variable>: the caller chooses, and this call obeys the choice.
+        if any(
+            kw.arg == "check" and not isinstance(kw.value, pyast.Constant)
+            for kw in node.keywords
+        ):
+            continue
+        fn = _enclosing_function(node, sub_parents)
+        if fn is not None:
+            stmt = sub_parents.get(node)
+            # result bound to a name whose outcome (exit code, stdout, stderr) the
+            # function reads afterwards: it decides from the outcome itself.
+            if (
+                isinstance(stmt, (pyast.Assign, pyast.AnnAssign))
+                and getattr(stmt, "value", None) is node
+            ):
+                targets = (
+                    stmt.targets if isinstance(stmt, pyast.Assign) else [stmt.target]
+                )
+                if any(
+                    isinstance(t, pyast.Name)
+                    and _reads_outcome_after(fn, t.id, node.lineno)
+                    for t in targets
+                ):
+                    continue
+            # result dropped, but success is read from the file the command writes
+            if isinstance(stmt, pyast.Expr) and _checks_output_file_after(
+                fn, node, node.lineno
+            ):
+                continue
 
         line_idx = node.lineno - 1
         if 0 <= line_idx < len(source_lines) and "# noqa" in source_lines[line_idx]:
@@ -3209,6 +3429,12 @@ def _scan_file_json_loads_unguarded(path: str) -> list[FailureEvidence]:
         ):
             continue
         if _is_in_json_guarded_try(node, parent_map):
+            continue
+        if _in_test_function(node, parent_map):
+            continue
+        if node.args and _json_source_is_own(
+            node.args[0], _enclosing_function(node, parent_map), node.lineno
+        ):
             continue
         arg_src = pyast.unparse(node.args[0]) if node.args else "..."
         results.append(
