@@ -63,9 +63,21 @@ def candidate_files(cand: Path) -> dict[str, Path]:
     }
 
 
+# Working folders of the nightly job, not part of pact: copying them would put every
+# candidate's files (tests too) into each graded tree.
+WORK_DIRS = {"candidates", "proposals", "result"}
+
+
+def _ignore(d, names):
+    skip = {".git", "__pycache__"} & set(names)
+    if Path(d).resolve() == REPO.resolve():
+        skip |= WORK_DIRS & set(names)
+    return skip
+
+
 def build_tree(base: Path, files: dict[str, Path]) -> Path:
     tree = base / REPO.name
-    shutil.copytree(REPO, tree, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+    shutil.copytree(REPO, tree, ignore=_ignore)
     for rel, f in files.items():
         dst = tree / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
