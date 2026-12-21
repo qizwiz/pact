@@ -12,7 +12,7 @@ ws = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ws)
 
 MIT = "MIT License\n\nPermission is hereby granted, free of charge, to any person\n"
-SRC = '''
+SRC = """
 def safe(r):
     if r.choices:
         return r.choices[0]
@@ -22,7 +22,7 @@ def bug(r):
 
 def unrelated(x):
     return x
-'''
+"""
 
 
 def _repo(tmp_path, licence_text):
@@ -44,7 +44,13 @@ def _repo(tmp_path, licence_text):
 
 def test_licence_gate(tmp_path):
     d = _repo(tmp_path, "All rights reserved.\n")
-    assert ws.extract("o/r", d, tmp_path / "out") == 2
+    out = tmp_path / "out"
+    assert ws.extract("o/r", d, out) == 2
+    bench = tmp_path / "wild"
+    bench.mkdir()
+    (bench / "queue.txt").write_text("o/r\nx/y\n")
+    ws.add(out, bench)  # a skipped repo is marked done, so the queue moves on
+    assert ws.next_repo(bench) == "x/y"
 
 
 def test_extract_merge_add(tmp_path):

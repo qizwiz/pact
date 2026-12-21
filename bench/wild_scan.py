@@ -91,6 +91,10 @@ def extract(repo: str, clone: Path, out: Path) -> int:
     lic = licence(clone)
     if lic is None:
         print(f"{repo}: licence is not MIT, Apache-2.0 or BSD; skipped")
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "skipped.txt").write_text(repo + "\n")
+        (out / "sites.json").write_text("[]\n")
+        (out / "manifest.json").write_text("[]\n")
         return 2
     sha = subprocess.run(
         ["git", "-C", str(clone), "rev-parse", "HEAD"],
@@ -235,6 +239,8 @@ def add(out: Path, bench: Path) -> int:
     man_path.write_text(json.dumps(man, indent=1) + "\n")
     sites = json.loads((out / "sites.json").read_text())
     repos = {s["repo"] for s in sites}
+    if (out / "skipped.txt").exists():
+        repos |= set((out / "skipped.txt").read_text().split())
     done = bench / "done.txt"
     prev = set(done.read_text().split()) if done.exists() else set()
     done.write_text("\n".join(sorted(prev | repos)) + "\n")
