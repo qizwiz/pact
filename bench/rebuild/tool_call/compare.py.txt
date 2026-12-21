@@ -1,0 +1,76 @@
+import ast, importlib.util, json, sys, os, signal
+from pathlib import Path
+sys.path.insert(0, "/home/claude")
+import pact.failure_mode as fm
+
+def load(i):
+    p = f"/home/claude/rebuild/b{i}/rebuild_{i}.py"
+    s = importlib.util.spec_from_file_location(f"rb{i}", p); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m.scan_file
+SCANS = {"orig": lambda p: [e.line for e in fm._scan_file_llm_tool_call(p)]}
+for i in range(1, 5): SCANS[f"r{i}"] = load(i)
+
+def funcs(path):
+    try: tree = ast.parse(open(path, encoding="utf-8", errors="ignore").read())
+    except Exception: return []
+    out = []
+    def walk(n, q):
+        for c in ast.iter_child_nodes(n):
+            if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                qn = q + [c.name]; out.append((".".join(qn), c.lineno, c.end_lineno)); walk(c, qn)
+            elif isinstance(c, ast.ClassDef): walk(c, q + [c.name])
+            else: walk(c, q)
+    walk(tree, []); return out
+
+def owner(fs, line):
+    best = None
+    for q, a, b in fs:
+        if a <= line <= (b or a) and (best is None or a >= best[1]): best = (q, a)
+    return best[0] if best else "<module>"
+
+class TO(Exception): pass
+def alarm(*_): raise TO()
+signal.signal(signal.SIGALRM, alarm)
+
+def verdicts(path):
+    fs = funcs(path); res = {}
+    for k, sc in SCANS.items():
+        signal.alarm(10)
+        try: lines = sc(path)
+        except TO: lines = None
+        except Exception as e: lines = None
+        finally: signal.alarm(0)
+        res[k] = None if lines is None else sorted({owner(fs, l) for l in lines})
+    return res
+
+mode = sys.argv[1]
+if mode == "bench":
+    b = Path("/home/claude/pact/bench/self")
+    m = [c for c in json.load(open(b/"manifest.json")) if c["check"] == "llm_tool_call_unvalidated"]
+    score = {k: 0 for k in SCANS}; wrong = {k: [] for k in SCANS}
+    for c in m:
+        v = verdicts(str(b/"cases"/c["case"]))
+        for k, fl in v.items():
+            ok = fl is not None and bool(fl) == (c["label"] == "FLAG")
+            score[k] += ok
+            if not ok: wrong[k].append((c["case"], c["label"]))
+    print(json.dumps({"n": len(m), "score": score, "wrong": wrong}, indent=1))
+else:
+    rows = []
+    for root in sys.argv[2:]:
+        for p in Path(root).rglob("*.py"):
+            try: t = p.read_text(errors="ignore")
+            except Exception: continue
+            if "function" not in t or ("arguments" not in t and ".name" not in t and '"name"' not in t): continue
+            v = verdicts(str(p))
+            allf = set()
+            for fl in v.values():
+                if fl: allf |= set(fl)
+            for f in allf:
+                who = {k: (fl is not None and f in fl) for k, fl in v.items()}
+                errs = [k for k, fl in v.items() if fl is None]
+                rows.append({"file": str(p), "func": f, "who": who, "errors": errs})
+    json.dump(rows, open("/home/claude/rebuild/run/corpus.json", "w"), indent=0)
+    from collections import Counter
+    pat = Counter("".join("1" if r["who"][k] else "." for k in ["orig","r1","r2","r3","r4"]) for r in rows)
+    print(len(rows), "flagged functions; pattern orig r1 r2 r3 r4:")
+    for k, n in pat.most_common(): print(" ", k, n)

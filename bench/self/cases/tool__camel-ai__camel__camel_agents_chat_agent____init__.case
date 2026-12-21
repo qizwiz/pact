@@ -1,0 +1,175 @@
+def __init__(
+    self,
+    system_message: Optional[Union[BaseMessage, str]] = None,
+    model: Optional[
+        Union[
+            BaseModelBackend,
+            ModelManager,
+            Tuple[str, str],
+            str,
+            ModelType,
+            Tuple[ModelPlatformType, ModelType],
+            List[BaseModelBackend],
+            List[str],
+            List[ModelType],
+            List[Tuple[str, str]],
+            List[Tuple[ModelPlatformType, ModelType]],
+        ]
+    ] = None,
+    memory: Optional[AgentMemory] = None,
+    message_window_size: Optional[int] = None,
+    summarize_threshold: Optional[int] = 50,
+    token_limit: Optional[int] = None,
+    output_language: Optional[str] = None,
+    tools: Optional[List[Union[FunctionTool, Callable]]] = None,
+    toolkits_to_register_agent: Optional[
+        List[RegisteredAgentToolkit]
+    ] = None,
+    external_tools: Optional[
+        List[Union[FunctionTool, Callable, Dict[str, Any]]]
+    ] = None,
+    response_terminators: Optional[List[ResponseTerminator]] = None,
+    scheduling_strategy: str = "round_robin",
+    max_iteration: Optional[int] = None,
+    agent_id: Optional[str] = None,
+    stop_event: Optional[threading.Event] = None,
+    tool_execution_timeout: Optional[float] = Constants.TIMEOUT_THRESHOLD,
+    mask_tool_output: bool = False,
+    pause_event: Optional[Union[threading.Event, asyncio.Event]] = None,
+    prune_tool_calls_from_memory: bool = False,
+    enable_snapshot_clean: bool = False,
+    retry_attempts: int = 3,
+    retry_delay: float = 1.0,
+    step_timeout: Optional[float] = Constants.TIMEOUT_THRESHOLD,
+    on_request_usage: Optional[Callable[[Dict[str, Any]], Any]] = None,
+    stream_accumulate: Optional[bool] = None,
+    summary_window_ratio: float = 0.6,
+    tool_log_dir: Optional[Union[str, Path]] = None,
+) -> None:
+    if isinstance(model, ModelManager):
+        self.model_backend = model
+    else:
+        # Resolve model backends and set up model manager
+        resolved_models = self._resolve_models(model)
+        self.model_backend = ModelManager(
+            resolved_models,
+            scheduling_strategy=scheduling_strategy,
+        )
+    self.model_type = self.model_backend.model_type
+
+    # Assign unique ID
+    self.agent_id = agent_id if agent_id else str(uuid.uuid4())
+
+    self._enable_snapshot_clean = enable_snapshot_clean
+    self._tool_output_history: List[_ToolOutputHistoryEntry] = []
+
+    # Set up memory
+    if token_limit is not None:
+        effective_token_limit = token_limit
+    else:
+        effective_token_limit = self.model_backend.token_limit
+    context_creator = ScoreBasedContextCreator(
+        self.model_backend.token_counter,
+        effective_token_limit,
+    )
+    self._token_limit = effective_token_limit
+    self._summary_token_count = 0
+
+    self._memory: AgentMemory = memory or ChatHistoryMemory(
+        context_creator,
+        window_size=message_window_size,
+        agent_id=self.agent_id,
+    )
+
+    # So we don't have to pass agent_id when we define memory
+    if memory is not None:
+        self._memory.agent_id = self.agent_id
+
+    # Set up system message and initialize messages
+    self._original_system_message = (
+        BaseMessage.make_system_message(system_message)
+        if isinstance(system_message, str)
+        else system_message
+    )
+    self._output_language = output_language
+    self._system_message = (
+        self._generate_system_message_for_output_language()
+    )
+    self.init_messages()
+
+    # Set up summarize threshold with validation
+    if summarize_threshold is not None:
+        if not (0 < summarize_threshold <= 100):
+            raise ValueError(
+                f"summarize_threshold must be between 0 and 100, "
+                f"got {summarize_threshold}"
+            )
+        logger.info(
+            f"Automatic context compression is enabled. Will trigger "
+            f"summarization when context window exceeds "
+            f"{summarize_threshold}% of the total token limit."
+        )
+    self.summarize_threshold = summarize_threshold
+
+    # Set up role name and role type
+    self.role_name: str = (
+        getattr(self.system_message, "role_name", None) or "assistant"
+    )
+    self.role_type: RoleType = (
+        getattr(self.system_message, "role_type", None)
+        or RoleType.ASSISTANT
+    )
+
+    # Set up tools
+    self._internal_tools = {
+        tool.get_function_name(): tool
+        for tool in [
+            convert_to_function_tool(tool) for tool in (tools or [])
+        ]
+    }
+
+    # Register agent with toolkits that have RegisteredAgentToolkit mixin
+    if toolkits_to_register_agent:
+        for toolkit in toolkits_to_register_agent:
+            if isinstance(toolkit, RegisteredAgentToolkit):
+                toolkit.register_agent(self)
+
+    self._external_tool_schemas = {
+        tool_schema["function"]["name"]: tool_schema
+        for tool_schema in [
+            convert_to_schema(tool) for tool in (external_tools or [])
+        ]
+    }
+
+    # Set up other properties
+    self.terminated = False
+    self.response_terminators = response_terminators or []
+    self.max_iteration = max_iteration
+    self.stop_event = stop_event
+    self.tool_execution_timeout = tool_execution_timeout
+    self.mask_tool_output = mask_tool_output
+    self._tool_log_dir = (
+        Path(tool_log_dir).expanduser().resolve()
+        if tool_log_dir is not None
+        else None
+    )
+    self._secure_result_store: Dict[str, Any] = {}
+    self._secure_result_store_lock = threading.Lock()
+    self.pause_event = pause_event
+    self.prune_tool_calls_from_memory = prune_tool_calls_from_memory
+    self.retry_attempts = max(1, retry_attempts)
+    self.retry_delay = max(0.0, retry_delay)
+    self.step_timeout = step_timeout
+    self.on_request_usage = on_request_usage
+    self._context_utility: Optional[ContextUtility] = None
+    self._context_summary_agent: Optional["ChatAgent"] = None
+
+    # Store whether user explicitly set stream_accumulate
+    # Warning will be issued only when streaming is actually used
+    self._stream_accumulate_explicit = stream_accumulate is not None
+    self.stream_accumulate = (
+        stream_accumulate if stream_accumulate is not None else False
+    )
+    self._last_tool_call_record: Optional[ToolCallingRecord] = None
+    self._last_tool_call_signature: Optional[str] = None
+    self.summary_window_ratio = summary_window_ratio

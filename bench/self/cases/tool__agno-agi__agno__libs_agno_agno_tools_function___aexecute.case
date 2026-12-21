@@ -1,0 +1,128 @@
+async def _aexecute(self) -> FunctionExecutionResult:
+    """Runs the function call asynchronously."""
+    from inspect import isasyncgen, isasyncgenfunction, iscoroutinefunction, isgenerator, isgeneratorfunction
+
+    if self.function.entrypoint is None:
+        return FunctionExecutionResult(status="failure", error="Entrypoint is not set")
+
+    log_debug(f"Running: {self.get_call_str()}")
+
+    entrypoint_args = self._build_entrypoint_args()
+    # Sanitize before any hook runs, so a hook used as an authorization gate cannot
+    # read an identity the call will not actually execute with.
+    self._drop_injected_overrides(entrypoint_args)
+
+    # Execute pre-hook if it exists
+    if iscoroutinefunction(self.function.pre_hook):
+        await self._handle_pre_hook_async()
+    else:
+        self._handle_pre_hook()
+
+    # Check cache if enabled and not a generator function
+    cached_result = None
+    cacheable = self.function.cache_results and not (
+        isasyncgenfunction(self.function.entrypoint) or isgeneratorfunction(self.function.entrypoint)
+    )
+    if cacheable and getattr(self.function.entrypoint, "_agno_authorization_sensitive", False):
+        from agno.run.authorization import authorization_for
+
+        # Re-decide permission before serving a result after grants change.
+        # An entrypoint cache hit would otherwise skip its authorization check.
+        cacheable = authorization_for(self.function._run_context) is None
+    if cacheable and _has_injected_media(entrypoint_args):
+        log_debug(f"Skipping cache for {self.function.name}: the call carries attached media")
+        cacheable = False
+    if cacheable:
+        try:
+            cache_key = self.function._get_cache_key(entrypoint_args, self.arguments)
+            cache_file = self.function._get_cache_file_path(cache_key)
+            cached_result = self.function._get_cached_result(cache_file)
+            if cached_result is not None:
+                log_debug(f"Cache hit for: {self.get_call_str()}")
+        except Exception:
+            # An unusable cache directory must cost the tool its caching,
+            # not the run.
+            log_exception("Error reading cache")
+            cacheable = False
+    # A cache hit still runs tool_hooks and post_hook, so audit hooks see
+    # every tool call.
+    from_cache = cached_result is not None
+
+    # Execute function
+    execution_result: FunctionExecutionResult
+    exception_to_raise = None
+
+    raw_results: List[Any] = []
+    try:
+        # Build and execute the nested chain of hooks
+        if self.function.tool_hooks is not None:
+            execution_chain = await self._build_nested_execution_chain_async(
+                entrypoint_args,
+                cached_result=cached_result,
+                raw_results=raw_results if cacheable else None,
+                cache_key=cache_key if cacheable else None,
+            )
+            self.result = await execution_chain(self.function.name, self.function.entrypoint, self.arguments or {})
+        elif from_cache:
+            self.result = cached_result
+        else:
+            if self.arguments is None or self.arguments == {}:
+                result = self.function.entrypoint(**entrypoint_args)
+            else:
+                result = self.function.entrypoint(**entrypoint_args, **self.arguments)
+
+            # Handle both sync and async entrypoints
+            if isasyncgenfunction(self.function.entrypoint):
+                self.result = result  # Store async generator directly
+            elif iscoroutinefunction(self.function.entrypoint):
+                self.result = await result  # Await coroutine result
+            elif isgeneratorfunction(self.function.entrypoint):
+                self.result = result  # Store sync generator directly
+            else:
+                self.result = result  # Sync function, result is already computed
+
+        # Only cache if not a generator, and never re-save a result that
+        # was just served from cache
+        if cacheable and not from_cache:
+            self._save_entrypoint_result(cache_key, cache_file, entrypoint_args, raw_results)
+
+        # For generators, don't capture updated_session_state -
+        # session_state is passed by reference, so mutations made during
+        # generator iteration are already reflected in the original dict.
+        # Returning None prevents stale state from being merged later.
+        if isgenerator(self.result) or isasyncgen(self.result):
+            updated_session_state = None
+        else:
+            updated_session_state = None
+            run_context = entrypoint_args.get("run_context") or entrypoint_args.get("_agno_run_context")
+            if run_context is not None:
+                session_state = getattr(run_context, "session_state", None)
+                updated_session_state = session_state if isinstance(session_state, dict) else None
+
+        execution_result = FunctionExecutionResult(
+            status="success", result=self.result, updated_session_state=updated_session_state
+        )
+
+    except AgentRunException as e:
+        log_debug(f"{e.__class__.__name__}: {e}")
+        self.error = str(e)
+        exception_to_raise = e
+        execution_result = FunctionExecutionResult(status="failure", error=str(e))
+    except RunCancelledException:
+        raise
+    except Exception as e:
+        log_warning(f"Could not run function {self.get_call_str()}: {str(e)}")
+        log_exception(e)
+        self.error = str(e)
+        execution_result = FunctionExecutionResult(status="failure", error=str(e))
+
+    finally:
+        if iscoroutinefunction(self.function.post_hook):
+            await self._handle_post_hook_async()
+        else:
+            self._handle_post_hook()
+
+    if exception_to_raise is not None:
+        raise exception_to_raise
+
+    return execution_result

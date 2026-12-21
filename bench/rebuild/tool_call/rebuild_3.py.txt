@@ -1,0 +1,279 @@
+"""Static check: model-chosen tool names/arguments reaching dangerous sinks unvalidated.
+
+Per-scope taint tracking with ast only; the scanned code is never imported or run.
+Taint = a set of labels (source text, or versioned variable names). A value is
+clean once any of its labels has been validated earlier in the same scope.
+"""
+import ast
+import re
+
+EXITS = (ast.Return, ast.Raise, ast.Continue, ast.Break)
+NESTED = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+W = str.split
+VALIDATORS = set(W("model_validate model_validate_json validate parse_obj parse_raw "
+                   "validate_python validate_json fullmatch match"))
+PROP_FUNCS = set(W("json.loads ast.literal_eval str dict list tuple set frozenset sorted reversed "
+                   "bytes os.fspath yaml.safe_load yaml.load text sqlalchemy.text os.path.join "
+                   "os.path.abspath os.path.normpath os.path.realpath os.path.expanduser "
+                   "pathlib.Path shlex.split urllib.parse.urljoin enumerate zip next iter"))
+PROP_METHODS = set(W("get items values keys strip lstrip rstrip lower upper replace split rsplit "
+                     "splitlines encode decode copy pop setdefault casefold title removeprefix "
+                     "removesuffix partition expanduser resolve joinpath absolute with_name with_suffix"))
+OS_FS = set(W("remove unlink rmdir removedirs makedirs mkdir rename renames replace listdir scandir "
+              "walk chmod chown lchown stat lstat symlink link open truncate chdir chroot mkfifo "
+              "utime access system popen startfile readlink"))
+OS_PATH_FS = set(W("join exists lexists isfile isdir islink getsize getmtime getatime getctime samefile"))
+PATH_METHODS = set(W("read_text read_bytes write_text write_bytes unlink rmdir touch iterdir mkdir"))
+HTTP_URL_FIRST = set(W("get post put patch delete head options"))
+ARG_KWS = set(W("path src dst file filename name url args source sql query statement operation "
+                "fname object expression"))
+CODE_SINKS = set(W("open io.open builtins.open codecs.open eval exec compile builtins.eval "
+                   "builtins.exec __import__ importlib.import_module importlib.__import__"))
+DB_RECV = re.compile(r"cursor|conn|session|engine|database|(^|_)(cur|db)(_|$)", re.I)
+
+
+def _const(node):
+    return node.value if isinstance(node, ast.Constant) else None
+
+
+def _source(n):
+    """Label if n is X.function.name/arguments or X["function"]["name"/"arguments"]."""
+    if isinstance(n, ast.Attribute) and n.attr in ("name", "arguments") \
+            and isinstance(n.value, ast.Attribute) and n.value.attr == "function":
+        return ast.unparse(n)
+    if isinstance(n, ast.Subscript) and _const(n.slice) in ("name", "arguments") \
+            and isinstance(n.value, ast.Subscript) and _const(n.value.slice) == "function":
+        return ast.unparse(n)
+    if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" \
+            and n.args and _const(n.args[0]) in ("name", "arguments"):  # X["function"].get("name")
+        b = n.func.value
+        if _const(getattr(b, "slice", None)) == "function" or getattr(b, "attr", "") == "function":
+            return ast.unparse(n)
+    return None
+
+
+def _walk(node):
+    """ast.walk that does not enter nested functions/classes/lambdas."""
+    stack = [node]
+    while stack:
+        n = stack.pop()
+        yield n
+        stack.extend(c for c in ast.iter_child_nodes(n) if not isinstance(c, NESTED))
+
+
+class Scope:
+    def __init__(self, aliases):
+        self.aliases, self.tainted, self.ver = aliases, {}, {}
+        self.validated, self.hits = set(), set()
+
+    def resolve(self, f):  # dotted name of a call target, with import aliases expanded
+        parts = []
+        while isinstance(f, ast.Attribute):
+            parts, f = [f.attr] + parts, f.value
+        return ".".join([self.aliases.get(f.id, f.id)] + parts) if isinstance(f, ast.Name) else None
+
+    def label(self, name):
+        return f"{name}#{self.ver.get(name, 0)}"
+
+    def taint(self, n):
+        if n is None or isinstance(n, (ast.Lambda, ast.Compare, ast.Constant)):
+            return set()
+        if self.validated and ast.unparse(n) in self.validated:
+            return set()
+        src = _source(n)
+        if src:
+            return {src}
+        if isinstance(n, ast.Name):
+            deps = self.tainted.get(n.id, set())
+            return set() if deps & self.validated else set(deps)
+        if isinstance(n, (ast.Subscript, ast.Attribute, ast.Starred, ast.Await)):
+            return self.taint(n.value)  # d[name] (registry lookup) is not tainted by the key
+        if isinstance(n, ast.Call):
+            return self.call_taint(n)
+        if isinstance(n, ast.IfExp):
+            return self.taint(n.body) | self.taint(n.orelse)
+        if isinstance(n, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+            return set().union(*(self.taint(g.iter) for g in n.generators))
+        return set().union(*(self.taint(c) for c in ast.iter_child_nodes(n) if isinstance(c, ast.expr)))
+
+    def call_taint(self, n):
+        args = list(n.args) + [k.value for k in n.keywords]
+        q = self.resolve(n.func)
+        if q in PROP_FUNCS:
+            return set().union(*[self.taint(a) for a in args])
+        if q == "getattr" and n.args:
+            return self.taint(n.args[0])
+        if isinstance(n.func, ast.Attribute):
+            meth, recv = n.func.attr, n.func.value
+            if meth in ("join", "format", "format_map"):
+                return self.taint(recv).union(*[self.taint(a) for a in args])
+            if meth in PROP_METHODS:
+                return self.taint(recv)
+        return set()
+
+    def bind(self, t, deps):
+        if isinstance(t, ast.Name):
+            self.ver[t.id] = self.ver.get(t.id, 0) + 1
+            self.tainted[t.id] = set(deps) | {self.label(t.id)} if deps else set()
+        elif isinstance(t, (ast.Tuple, ast.List, ast.Starred)):
+            for e in getattr(t, "elts", None) or [t.value]:
+                self.bind(e, deps)
+        elif isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and deps:
+            self.tainted.setdefault(t.value.id, {self.label(t.value.id)}).update(deps)
+
+    def validate(self, e):
+        if self.taint(e):
+            self.validated.add(self.label(e.id) if isinstance(e, ast.Name) else ast.unparse(e))
+
+    def sink_args(self, c):
+        q = self.resolve(c.func) or ""
+        pos = list(c.args)
+        kw = [k.value for k in c.keywords if k.arg in ARG_KWS]
+        head, _, last = q.rpartition(".")
+        if q in CODE_SINKS:
+            return pos[:1] + kw
+        if q == "getattr":
+            return pos[1:2]
+        if q.startswith(("subprocess.", "shutil.", "importlib.util.spec_from_file_location",
+                         "importlib.machinery.SourceFileLoader")) or \
+                q in ("pathlib.Path", "pathlib.PurePath", "pathlib.PosixPath", "pathlib.WindowsPath"):
+            return pos + kw
+        if (head == "os" and (last in OS_FS or last.startswith(("exec", "spawn")))) or \
+                (head == "os.path" and last in OS_PATH_FS):
+            return pos + kw
+        if head in ("requests", "httpx", "requests.api"):
+            if last in HTTP_URL_FIRST:
+                return pos[:1] + kw
+            if last in ("request", "stream"):
+                return pos[1:2] + kw
+            return []
+        if isinstance(c.func, ast.Attribute):
+            meth, recv = c.func.attr, c.func.value
+            if meth in ("execute", "executemany", "executescript"):
+                r = recv.func if isinstance(recv, ast.Call) else recv
+                rname = r.id if isinstance(r, ast.Name) else getattr(r, "attr", "")
+                return pos[:1] + kw if DB_RECV.search(rname or "") else []
+            if meth in PATH_METHODS:
+                return [recv]
+        return []
+
+    def check(self, node):
+        nodes = list(_walk(node))
+        for n in nodes:
+            if isinstance(n, ast.NamedExpr):
+                self.bind(n.target, self.taint(n.value))
+            elif isinstance(n, ast.comprehension):
+                self.bind(n.target, self.taint(n.iter))
+        for n in nodes:  # schema / pattern validators: X.model_validate(v), re.fullmatch(p, v)
+            f = getattr(n, "func", None)
+            if isinstance(n, ast.Call) and (getattr(f, "attr", None) or getattr(f, "id", "")) in VALIDATORS:
+                for a in list(n.args) + [k.value for k in n.keywords]:
+                    self.validate(a)
+        for n in nodes:
+            if isinstance(n, ast.Call) and any(self.taint(a) for a in self.sink_args(n)):
+                self.hits.add(n.lineno)
+
+    def compares(self, test, positive=True, out=None):
+        out = out if out is not None else ([], [])
+        if isinstance(test, ast.BoolOp):
+            for v in test.values:
+                self.compares(v, positive, out)
+        elif isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+            self.compares(test.operand, not positive, out)
+        elif isinstance(test, ast.Compare) and len(test.ops) == 1:
+            op, left, right = test.ops[0], test.left, test.comparators[0]
+            target = None
+            if isinstance(op, (ast.In, ast.NotIn)):
+                target = left
+            elif isinstance(op, (ast.Eq, ast.NotEq)):
+                lt, rt = self.taint(left), self.taint(right)
+                target = left if lt and not rt else right if rt and not lt else None
+            if target is not None and self.taint(target):
+                pos = isinstance(op, (ast.In, ast.Eq)) == positive
+                out[0 if pos else 1].append(target)
+        return out
+
+    def branch(self, test, body, orelse):
+        self.check(test)
+        pos, neg = self.compares(test)
+        exits = any(isinstance(s, EXITS) for s in body)
+        bails = exits and all(isinstance(s, (ast.Expr, ast.Pass, ast.Raise, ast.Continue, ast.Break))
+                              or (isinstance(s, ast.Return) and not isinstance(s.value, ast.Call))
+                              for s in body)
+        if not bails:
+            for e in pos:  # `if name in ALLOWED:` (not a denylist that just bails out)
+                self.validate(e)
+        self.run(body)
+        if exits or orelse:
+            for e in neg:  # `if name not in tools: return`
+                self.validate(e)
+        self.run(orelse)
+
+    def run(self, body):
+        for s in body:
+            self.stmt(s)
+
+    def stmt(self, s):
+        if isinstance(s, NESTED):
+            return
+        if isinstance(s, (ast.If, ast.While)):
+            return self.branch(s.test, s.body, s.orelse)
+        if isinstance(s, (ast.For, ast.AsyncFor)):
+            self.check(s.iter)
+            self.bind(s.target, self.taint(s.iter))
+            return self.run(s.body + s.orelse)
+        if isinstance(s, (ast.With, ast.AsyncWith)):
+            for it in s.items:
+                self.check(it.context_expr)
+                if it.optional_vars is not None:
+                    self.bind(it.optional_vars, self.taint(it.context_expr))
+            return self.run(s.body)
+        if isinstance(s, ast.Try) or type(s).__name__ == "TryStar":
+            return [self.run(b) for b in [s.body] + [h.body for h in s.handlers] + [s.orelse, s.finalbody]]
+        if isinstance(s, ast.Match):
+            self.check(s.subject)
+            return [self.run(c.body) for c in s.cases]
+        self.check(s)
+        if isinstance(s, ast.Assert):
+            for e in self.compares(s.test)[0]:
+                self.validate(e)
+        elif isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None:
+            deps = self.taint(s.value)
+            for t in getattr(s, "targets", None) or [s.target]:
+                self.bind(t, deps)
+        elif isinstance(s, ast.AugAssign):  # x += v keeps x's own taint
+            self.bind(s.target, self.taint(s.value) | self.taint(s.target))
+
+
+def _aliases(tree):
+    out = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.asname:
+                    out[a.asname] = a.name
+        elif isinstance(n, ast.ImportFrom) and n.module and not n.level:
+            for a in n.names:
+                out[a.asname or a.name] = f"{n.module}.{a.name}"
+    return out
+
+
+def scan_file(path: str) -> list[int]:
+    """Return the line numbers of dangerous calls in this file that a
+    model-chosen tool name or tool arguments reach without validation."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            tree = ast.parse(fh.read(), filename=path)
+    except (OSError, SyntaxError, ValueError, RecursionError):
+        return []
+    aliases, hits = _aliases(tree), set()
+    bodies = [tree.body] + [n.body for n in ast.walk(tree)
+                            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    for body in bodies:  # each function body is judged on its own
+        scope = Scope(aliases)
+        try:
+            scope.run(body)
+            hits |= scope.hits
+        except RecursionError:
+            pass
+    return sorted(hits)

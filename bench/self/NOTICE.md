@@ -13,3 +13,5 @@ The `tool__*` cases are functions copied unchanged from the repositories and com
 - https://github.com/openai/swarm at 6af0b4caf37d, MIT: 11 function(s)
 - https://github.com/run-llama/llama_index at 7735c135639c, MIT: 30 function(s)
 - https://github.com/stanfordnlp/dspy at 7137cc4306e2, MIT: 4 function(s)
+- https://github.com/agno-agi/agno at 2b8fadef9a9b, Apache-2.0: 2 function(s)
+- https://github.com/camel-ai/camel at 09d0ffaf6d20, Apache-2.0: 1 function(s)

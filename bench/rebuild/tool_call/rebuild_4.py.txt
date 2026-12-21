@@ -1,0 +1,296 @@
+"""Static check: model-chosen tool names/arguments reaching dangerous calls unvalidated.
+Pure AST analysis; the scanned code is never imported or executed."""
+import ast
+import re
+
+FIELDS = ("name", "arguments")
+VALIDATORS = {"model_validate", "model_validate_json", "validate", "validate_python",
+              "parse_obj", "parse_raw", "fullmatch", "match"}
+CLEAN_CALLS = {"len", "bool", "int", "float", "isinstance", "hasattr", "callable", "id", "type"}
+OS_FS = {"remove", "unlink", "rmdir", "removedirs", "rename", "renames", "replace", "makedirs",
+         "mkdir", "listdir", "scandir", "chmod", "chown", "chdir", "walk", "open", "stat", "lstat",
+         "symlink", "link", "truncate", "utime", "access", "readlink", "startfile", "system",
+         "popen", "mkfifo", "chroot"}
+OSPATH_FS = {"join", "exists", "lexists", "isfile", "isdir", "islink", "getsize", "getmtime",
+             "getatime", "getctime", "realpath", "samefile"}
+PATH_METHODS = {"read_text", "write_text", "read_bytes", "write_bytes", "unlink", "open", "mkdir",
+                "rmdir", "touch", "rename", "replace", "iterdir", "glob", "exists"}
+# sink name -> keyword that may carry its first (dangerous) argument
+FIRST_ARG = {"open": "file", "io.open": "file", "codecs.open": "file", "builtins.open": "file",
+             "eval": "source", "exec": "source", "compile": "source", "__import__": "name",
+             "importlib.import_module": "name", "importlib.__import__": "name"}
+DB_RECEIVER = re.compile(r"cursor|conn|session|engine|database|^cur$|db$|^db_", re.I)
+SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
+COMPS = (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
+
+
+def _const(node):
+    return node.value if isinstance(node, ast.Constant) else None
+
+
+def _get_call(e, names):  # X.get("<one of names>")
+    return (isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) and e.func.attr == "get"
+            and bool(e.args) and _const(e.args[0]) in names)
+
+
+def _is_function_part(e):  # X.function / X["function"] / X.get("function")
+    return ((isinstance(e, ast.Attribute) and e.attr == "function")
+            or (isinstance(e, ast.Subscript) and _const(e.slice) == "function")
+            or _get_call(e, ("function",)))
+
+
+def is_source(e):
+    """X.function.name / .arguments, or the dict form X["function"]["name"]."""
+    if isinstance(e, ast.Attribute) and e.attr in FIELDS:
+        return _is_function_part(e.value)
+    if isinstance(e, ast.Subscript) and _const(e.slice) in FIELDS:
+        return _is_function_part(e.value)
+    return _get_call(e, FIELDS) and _is_function_part(e.func.value)
+
+
+def _dotted(node):
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    return ".".join([node.id] + parts[::-1]) if isinstance(node, ast.Name) else None
+
+
+def _is_validator(call):
+    f = call.func
+    return (f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)) in VALIDATORS
+
+
+def _exits(block):
+    last = block[-1] if block else None
+    if isinstance(last, ast.If):
+        return _exits(last.body) and _exits(last.orelse)
+    return isinstance(last, (ast.Return, ast.Raise, ast.Continue, ast.Break))
+
+
+class State:
+    """Per-scope facts: tainted keys, validated keys, and key -> origin-key aliases."""
+    def __init__(self, tainted=(), validated=(), aliases=None):
+        self.tainted, self.validated, self.aliases = set(tainted), set(validated), dict(aliases or {})
+
+    def copy(self):
+        return State(self.tainted, self.validated, self.aliases)
+
+
+class Scanner:
+    def __init__(self, imports):
+        self.imports, self.hits = imports, set()
+
+    def tainted(self, e, st):
+        if e is None or isinstance(e, (ast.Lambda, ast.Compare)):
+            return False
+        k = ast.unparse(e) if isinstance(e, (ast.Name, ast.Attribute, ast.Subscript, ast.Call)) else ""
+        if k in st.validated:
+            return False
+        if is_source(e) or k in st.tainted:
+            return True
+        if isinstance(e, ast.Name) or (isinstance(e, ast.Call) and (
+                _is_validator(e) or getattr(e.func, "id", None) in CLEAN_CALLS)):
+            return False
+        return any(self.tainted(c, st) for c in ast.iter_child_nodes(e))
+
+    def validate(self, e, st):
+        k = ast.unparse(e)
+        linked = {k, st.aliases.get(k)} | {a for a, s in st.aliases.items() if s == k}
+        for x in linked - {None}:
+            st.validated.add(x)
+            st.tainted.discard(x)
+
+    def bind(self, target, is_tainted, st, src=None):
+        if isinstance(target, (ast.Tuple, ast.List)):
+            for el in target.elts:
+                self.bind(el.value if isinstance(el, ast.Starred) else el, is_tainted, st)
+            return
+        k = ast.unparse(target)
+        for s in (st.tainted, st.validated):  # rebinding forgets old facts about k and its parts
+            s -= {x for x in s if x == k or x.startswith((k + "[", k + "."))}
+        st.aliases.pop(k, None)
+        if is_tainted:
+            st.tainted.add(k)
+            if src:
+                st.aliases[k] = src
+            if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
+                st.tainted.add(target.value.id)
+
+    def assign(self, target, value, st):
+        if (isinstance(target, (ast.Tuple, ast.List)) and isinstance(value, (ast.Tuple, ast.List))
+                and len(target.elts) == len(value.elts)):
+            for t, v in zip(target.elts, value.elts):
+                self.assign(t, v, st)
+            return
+        t = self.tainted(value, st)
+        simple = isinstance(value, (ast.Name, ast.Attribute, ast.Subscript))
+        self.bind(target, t, st, ast.unparse(value) if t and simple else None)
+
+    def resolve(self, func):
+        d = _dotted(func)
+        if d is None:
+            return ""
+        head, dot, rest = d.partition(".")
+        return self.imports.get(head, head) + dot + rest
+
+    def sink_args(self, call):
+        """The argument expressions of `call` that would be dangerous if model-chosen."""
+        a, kw = call.args, {k.arg: k.value for k in call.keywords if k.arg}
+        f, full = call.func, self.resolve(call.func)
+        last, first = full.rsplit(".", 1)[-1], call.args[:1]
+        if full in FIRST_ARG:
+            return first + [kw.get(FIRST_ARG[full])]
+        if full == "importlib.util.spec_from_file_location":
+            return a[:2] + [kw.get("location")]
+        if full in ("getattr", "builtins.getattr"):
+            return a[1:2]
+        if full in ("pathlib.Path", "pathlib.PurePath", "pathlib.PosixPath", "Path"):
+            return list(a)
+        if full.startswith("os.path."):
+            return list(a) if last in OSPATH_FS else []
+        if (full.startswith("os.") and full.count(".") == 1
+                and (last in OS_FS or last.startswith(("exec", "spawn")))) or full.startswith("shutil."):
+            return list(a) + list(kw.values())
+        if full.startswith("subprocess."):
+            return first + [kw.get("args")]
+        if full.startswith(("requests.", "httpx.")):
+            return (a[1:2] if last == "request" else first) + [kw.get("url"), kw.get("base_url")]
+        if isinstance(f, ast.Attribute):
+            if f.attr in ("execute", "executemany", "executescript"):  # only the SQL text, not params
+                r = f.value.func if isinstance(f.value, ast.Call) else f.value
+                if DB_RECEIVER.search(getattr(r, "attr", None) or getattr(r, "id", None) or ""):
+                    return first + [kw.get(n) for n in ("sql", "statement", "query", "operation")]
+            if f.attr in PATH_METHODS and isinstance(f.value, ast.BinOp) and isinstance(f.value.op, ast.Div):
+                return [f.value]  # (BASE / name).read_text()
+        return []
+
+    def visit(self, node, st):
+        """Walk an expression in evaluation order: report sinks, apply validators."""
+        if isinstance(node, SCOPES):  # nested functions/classes are their own scope
+            return
+        if isinstance(node, COMPS):
+            s2 = st.copy()
+            for g in node.generators:
+                self.visit(g.iter, s2)
+                self.bind(g.target, self.tainted(g.iter, s2), s2)
+                for c in g.ifs:
+                    self.visit(c, s2)
+            for part in ("elt", "key", "value"):
+                if hasattr(node, part):
+                    self.visit(getattr(node, part), s2)
+            return
+        if isinstance(node, ast.NamedExpr):
+            self.visit(node.value, st)
+            return self.assign(node.target, node.value, st)
+        for c in ast.iter_child_nodes(node):
+            self.visit(c, st)
+        if isinstance(node, ast.Call):
+            if _is_validator(node):
+                for arg in list(node.args) + [k.value for k in node.keywords]:
+                    if self.tainted(arg, st):
+                        self.validate(arg, st)
+            elif any(self.tainted(x, st) for x in self.sink_args(node) if x is not None):
+                self.hits.add(node.lineno)
+
+    def checks(self, test):
+        """Allowlist checks in a condition: (true when test holds, true when it fails)."""
+        if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+            return self.checks(test.operand)[::-1]
+        if isinstance(test, ast.BoolOp):
+            pairs = [self.checks(v) for v in test.values]
+            return [e for p, _ in pairs for e in p], [e for _, n in pairs for e in n]
+        if isinstance(test, ast.Compare) and len(test.ops) == 1:
+            op, left, right = test.ops[0], test.left, test.comparators[0]
+            if isinstance(op, (ast.Eq, ast.NotEq)):
+                left = left if isinstance(right, ast.Constant) else right if isinstance(left, ast.Constant) else None
+            if left is not None and isinstance(op, (ast.In, ast.Eq)):
+                return [left], []
+            if left is not None and isinstance(op, (ast.NotIn, ast.NotEq)):
+                return [], [left]
+        return [], []
+
+    def run_block(self, stmts, st):
+        for s in stmts:
+            self.run_stmt(s, st)
+
+    def run_stmt(self, s, st):
+        if isinstance(s, (ast.If, ast.While)):
+            self.visit(s.test, st)
+            pos, neg = self.checks(s.test)
+            body, other = st.copy(), st.copy()
+            for e in pos:
+                self.validate(e, body)
+            for e in neg:
+                self.validate(e, other)
+            for _ in range(2 if isinstance(s, ast.While) else 1):
+                self.run_block(s.body, body)
+            self.run_block(s.orelse, other)
+            live = [b for b, blk in ((body, s.body), (other, s.orelse)) if not _exits(blk)] or [st.copy()]
+            st.tainted = set().union(*(b.tainted for b in live))
+            st.validated = set.intersection(*(b.validated for b in live))
+            st.aliases = {k: v for b in live for k, v in b.aliases.items()}
+            for e in pos:  # "name in ALLOWED" earlier in the function counts as checked
+                self.validate(e, st)
+        elif isinstance(s, (ast.For, ast.AsyncFor)):
+            self.visit(s.iter, st)
+            self.bind(s.target, self.tainted(s.iter, st), st)
+            for _ in range(2):  # second pass picks up loop-carried taint
+                self.run_block(s.body, st)
+            self.run_block(s.orelse, st)
+        elif isinstance(s, (ast.With, ast.AsyncWith)):
+            for item in s.items:
+                self.visit(item.context_expr, st)
+            self.run_block(s.body, st)
+        elif hasattr(s, "handlers"):  # Try / TryStar
+            for blk in [s.body] + [h.body for h in s.handlers] + [s.orelse, s.finalbody]:
+                self.run_block(blk, st)
+        elif isinstance(s, ast.Match):
+            self.visit(s.subject, st)
+            for case in s.cases:
+                self.run_block(case.body, st)
+        elif isinstance(s, (ast.Assign, ast.AnnAssign)) and s.value is not None:
+            self.visit(s.value, st)
+            for t in getattr(s, "targets", None) or [s.target]:
+                self.assign(t, s.value, st)
+        elif isinstance(s, ast.AugAssign):
+            self.visit(s.value, st)
+            if self.tainted(s.value, st):
+                self.bind(s.target, True, st)
+        elif isinstance(s, ast.Assert):
+            self.visit(s.test, st)
+            for e in self.checks(s.test)[0]:
+                self.validate(e, st)
+        else:
+            self.visit(s, st)
+
+
+def _imports(tree):
+    names = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                names[a.asname or a.name.split(".")[0]] = a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            for a in node.names:
+                names[a.asname or a.name] = node.module + "." + a.name
+    return names
+
+
+def scan_file(path: str) -> list[int]:
+    """Return the line numbers of dangerous calls in this file that a
+    model-chosen tool name or tool arguments reach without validation."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            tree = ast.parse(fh.read(), filename=path)
+    except (OSError, SyntaxError, ValueError, RecursionError):
+        return []
+    scanner = Scanner(_imports(tree))
+    bodies = [tree.body] + [n.body for n in ast.walk(tree)
+                            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    for body in bodies:  # each function body is its own scope
+        try:
+            scanner.run_block(body, State())
+        except RecursionError:  # pathologically deep code: skip that scope
+            pass
+    return sorted(scanner.hits)

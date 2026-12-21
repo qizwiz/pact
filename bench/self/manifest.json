@@ -1340,5 +1340,32 @@
   "reason": "Builds request payload; filters tools by allowed names; getattr only on literal config names",
   "source": "stanfordnlp/dspy@7137cc4306e2:dspy/_vendor/lm15/providers/openai_chat.py:1410",
   "licence": "MIT"
+ },
+ {
+  "case": "tool__agno-agi__agno__libs_agno_agno_tools_function___execute.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Same as async version: arguments passed to registered entrypoint (L66/68) or to cache helper functions; no dangerous operation inside this function.",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/tools/function.py:2759",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "tool__agno-agi__agno__libs_agno_agno_tools_function___aexecute.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Model arguments only go to the registered entrypoint (L71/73) and to helper calls (_get_cache_key, _get_cache_file_path); no direct path/import/shell/",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/tools/function.py:3037",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "tool__camel-ai__camel__camel_agents_chat_agent____init__.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Constructor only; no model-chosen tool name or arguments reach anything - tool names come from developer-supplied tools/schemas, Path(tool_log_dir) is",
+  "source": "camel-ai/camel@09d0ffaf6d20:camel/agents/chat_agent.py:490",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
  }
 ]
