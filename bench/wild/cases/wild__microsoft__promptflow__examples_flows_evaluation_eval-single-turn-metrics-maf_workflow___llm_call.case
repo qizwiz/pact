@@ -1,0 +1,7 @@
+async def _llm_call(self, prompt: str) -> str:
+    response = await self._client.chat.completions.create(
+        model=self._deployment,
+        messages=[{"role": "system", "content": prompt}],
+        temperature=0, top_p=1, presence_penalty=0, frequency_penalty=0,
+    )
+    return response.choices[0].message.content or ""

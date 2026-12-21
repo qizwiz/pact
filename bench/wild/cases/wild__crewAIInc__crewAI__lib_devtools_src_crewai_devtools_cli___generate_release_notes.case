@@ -1,0 +1,151 @@
+def _generate_release_notes(
+    version: str,
+    tag_name: str,
+    no_edit: bool,
+    cwd: Path | None = None,
+    gh_repo: str = "crewAIInc/crewAI",
+    openai_client: OpenAI | None = None,
+    bump_already_done: bool = True,
+) -> tuple[str, OpenAI, bool]:
+    """Generate, display, and optionally edit release notes.
+
+    Args:
+        version: Version being released.
+        tag_name: Tag name for the release.
+        no_edit: Skip the interactive edit prompt.
+        cwd: Directory to run git commands in (defaults to current).
+        gh_repo: GitHub repo (``owner/name``) for resolving contributors.
+        openai_client: Reuse an existing OpenAI client if provided.
+        bump_already_done: True when the ``feat: bump versions to <version>``
+            commit for the current release is already in history (the real
+            release path). False in previews where no bump exists yet — the
+            most recent bump commit is the *previous* version and must be
+            used as the range start.
+
+    Returns:
+        Tuple of (release_notes, openai_client, is_prerelease).
+    """
+    release_notes = f"Release {version}"
+    commits = ""
+
+    with console.status("[cyan]Generating release notes..."):
+        try:
+            prev_bump_output = run_command(
+                [
+                    "git",
+                    "log",
+                    "--grep=^feat: bump versions to",
+                    "--format=%H %s",
+                ],
+                cwd=cwd,
+            )
+            bump_entries = [
+                line for line in prev_bump_output.strip().split("\n") if line.strip()
+            ]
+
+            is_stable = not _is_prerelease(version)
+            prev_commit = None
+            scan_entries = bump_entries[1:] if bump_already_done else bump_entries
+            for entry in scan_entries:
+                bump_ver = entry.split("feat: bump versions to", 1)[-1].strip()
+                if is_stable and _is_prerelease(bump_ver):
+                    continue
+                prev_commit = entry.split()[0]
+                break
+
+            if prev_commit:
+                commit_range = f"{prev_commit}..HEAD"
+                commits = run_command(
+                    ["git", "log", commit_range, "--pretty=format:%s"], cwd=cwd
+                )
+
+                commit_lines = [
+                    line
+                    for line in commits.split("\n")
+                    if not line.startswith("feat: bump versions to")
+                ]
+                commits = "\n".join(commit_lines)
+            else:
+                commit_range, commits = get_commits_from_last_tag(
+                    tag_name, version, cwd=cwd
+                )
+
+        except subprocess.CalledProcessError:
+            commit_range, commits = get_commits_from_last_tag(
+                tag_name, version, cwd=cwd
+            )
+
+        github_contributors = get_github_contributors(
+            commit_range, repo=gh_repo, cwd=cwd
+        )
+
+        if openai_client is None:
+            openai_client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+
+        if commits.strip():
+            contributors_section = ""
+            if github_contributors:
+                contributors_section = f"\n\n## Contributors\n\n{', '.join([f'@{u}' for u in github_contributors])}"
+
+            prompt = RELEASE_NOTES_PROMPT.substitute(
+                version=version,
+                commits=commits,
+                contributors_section=contributors_section,
+            )
+
+            response = openai_client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are a helpful assistant that generates clear, concise release notes.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=0.7,
+            )
+
+            release_notes = response.choices[0].message.content or f"Release {version}"
+
+    console.print("[green]✓[/green] Generated release notes")
+
+    if commits.strip():
+        try:
+            console.print()
+            md = Markdown(release_notes, justify="left")
+            console.print(
+                Panel(
+                    md,
+                    title="[bold cyan]Generated Release Notes[/bold cyan]",
+                    border_style="cyan",
+                    padding=(1, 2),
+                )
+            )
+        except Exception as e:
+            console.print(
+                f"[yellow]Warning:[/yellow] Could not render release notes: {e}"
+            )
+            console.print("Using default release notes")
+
+    if not no_edit:
+        if Confirm.ask(
+            "\n[bold]Would you like to edit the release notes?[/bold]", default=True
+        ):
+            edited_notes = click.edit(release_notes)
+            if edited_notes is not None:
+                release_notes = edited_notes.strip()
+                console.print("\n[green]✓[/green] Release notes updated")
+            else:
+                console.print("\n[green]✓[/green] Using original release notes")
+        else:
+            console.print(
+                "\n[green]✓[/green] Using generated release notes without editing"
+            )
+    else:
+        console.print(
+            "\n[green]✓[/green] Using generated release notes without editing"
+        )
+
+    is_prerelease = _is_prerelease(version)
+
+    return release_notes, openai_client, is_prerelease

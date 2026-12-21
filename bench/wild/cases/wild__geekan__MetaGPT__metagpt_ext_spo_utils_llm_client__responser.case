@@ -1,0 +1,13 @@
+async def responser(self, request_type: RequestType, messages: List[dict]) -> str:
+    llm_mapping = {
+        RequestType.OPTIMIZE: self.optimize_llm,
+        RequestType.EVALUATE: self.evaluate_llm,
+        RequestType.EXECUTE: self.execute_llm,
+    }
+
+    llm = llm_mapping.get(request_type)
+    if not llm:
+        raise ValueError(f"Invalid request type. Valid types: {', '.join([t.value for t in RequestType])}")
+
+    response = await llm.acompletion(messages)
+    return response.choices[0].message.content

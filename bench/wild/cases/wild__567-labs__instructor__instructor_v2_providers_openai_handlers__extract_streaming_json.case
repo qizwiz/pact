@@ -1,0 +1,74 @@
+def extract_streaming_json(
+    self,
+    completion: TypingIterable[Any],
+    response_tool_name: str | None = None,
+    *,
+    single_model: bool = False,
+    require_complete: bool = False,
+    _group_candidates: bool = False,
+) -> Generator[str, None, None]:
+    """Extract JSON chunks from OpenAI-compatible streaming responses."""
+    # Raised only after every complete item has been flushed downstream.
+    truncated: list[IncompleteOutputException] = []
+
+    def _raw_chunks() -> Generator[str, None, None]:
+        result = _ResponsesStreamResult(response_tool_name)
+        tool_arguments = _ChatToolArguments(single_model)
+        incomplete_chunk: Any = None
+        for chunk in completion:
+            try:
+                if self.mode == Mode.RESPONSES_TOOLS:
+                    if (delta := result.delta(chunk)) is not None:
+                        yield delta
+                    continue
+
+                if not getattr(chunk, "choices", None):
+                    continue
+
+                if (
+                    require_complete
+                    and getattr(chunk.choices[0], "finish_reason", None) == "length"
+                ):
+                    incomplete_chunk = chunk
+
+                if self.mode == Mode.FUNCTIONS:
+                    Mode.warn_mode_functions_deprecation()
+                    if json_chunk := chunk.choices[0].delta.function_call.arguments:
+                        yield json_chunk
+                elif self.mode in _CHAT_TEXT_MODES:
+                    if json_chunk := chunk.choices[0].delta.content:
+                        yield json_chunk
+                elif self.mode in _CHAT_TOOL_MODES:
+                    for arguments in tool_arguments.feed(
+                        chunk.choices[0].delta.tool_calls
+                    ):
+                        yield arguments
+            except AttributeError:
+                continue
+        for arguments in tool_arguments.finish():
+            yield arguments
+        if require_complete and result.incomplete_response is not None:
+            truncated.append(
+                IncompleteOutputException(
+                    last_completion=result.incomplete_response,
+                    message=_responses_incomplete_message(
+                        result.incomplete_response
+                    ),
+                )
+            )
+        elif incomplete_chunk is not None:
+            truncated.append(
+                IncompleteOutputException(last_completion=incomplete_chunk)
+            )
+
+    raw_chunks = _raw_chunks()
+    if self.mode == Mode.MD_JSON:
+        yield from extract_json_from_stream(
+            raw_chunks,
+            single_model=single_model,
+            _group_candidates=_group_candidates,
+        )
+    else:
+        yield from raw_chunks
+    if truncated:
+        raise truncated[0]

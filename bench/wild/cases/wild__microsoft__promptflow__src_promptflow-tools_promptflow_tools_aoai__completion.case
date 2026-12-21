@@ -1,0 +1,70 @@
+def completion(
+    self,
+    prompt: PromptTemplate,
+    # for AOAI, deployment name is customized by user, not model name.
+    deployment_name: str,
+    suffix: str = None,
+    max_tokens: int = 16,
+    temperature: float = 1.0,
+    top_p: float = 1.0,
+    n: int = 1,
+    # stream is a hidden to the end user, it is only supposed to be set by the executor.
+    stream: bool = False,
+    logprobs: int = None,
+    echo: bool = False,
+    stop: list = None,
+    presence_penalty: float = None,
+    frequency_penalty: float = None,
+    best_of: int = 1,
+    logit_bias: dict = {},
+    user: str = "",
+    **kwargs,
+):
+    prompt = render_jinja_template(prompt, trim_blocks=True, keep_trailing_newline=True, **kwargs)
+    # TODO: remove below type conversion after client can pass json rather than string.
+    echo = to_bool(echo)
+    stream = to_bool(stream)
+    params = {}
+    if presence_penalty is not None:
+        params["presence_penalty"] = presence_penalty
+    if frequency_penalty is not None:
+        params["frequency_penalty"] = frequency_penalty
+
+    response = self._client.completions.create(
+        prompt=prompt,
+        model=deployment_name,
+        # empty string suffix should be treated as None.
+        suffix=suffix if suffix else None,
+        max_tokens=int(max_tokens) if max_tokens is not None else None,
+        temperature=float(temperature),
+        top_p=float(top_p),
+        n=int(n),
+        stream=stream,
+        # TODO: remove below type conversion after client pass json rather than string.
+        # empty string will go to else branch, but original api cannot accept empty
+        # string, must be None.
+        logprobs=int(logprobs) if logprobs else None,
+        echo=echo,
+        # fix bug "[] is not valid under any of the given schemas-'stop'"
+        stop=stop if stop else None,
+        best_of=int(best_of),
+        # Logit bias must be a dict if we passed it to openai api.
+        logit_bias=logit_bias if logit_bias else {},
+        user=user,
+        extra_headers={"ms-azure-ai-promptflow-called-from": "aoai-tool"},
+        **params
+    )
+
+    if stream:
+        def generator():
+            for chunk in response:
+                if chunk.choices:
+                    yield chunk.choices[0].text if hasattr(chunk.choices[0], 'text') and \
+                           chunk.choices[0].text is not None else ""
+
+        # We must return the generator object, not using yield directly here.
+        # Otherwise, the function itself will become a generator, despite whether stream is True or False.
+        return generator()
+    else:
+        # get first element because prompt is single.
+        return response.choices[0].text

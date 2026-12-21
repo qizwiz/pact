@@ -1,0 +1,18 @@
+def my_llm_tool(prompt: str, deployment_name: str) -> str:
+    if "OPENAI_API_KEY" not in os.environ and "AZURE_OPENAI_API_KEY" not in os.environ:
+        # load environment variables from .env file
+        load_dotenv()
+
+    if "OPENAI_API_KEY" not in os.environ and "AZURE_OPENAI_API_KEY" not in os.environ:
+        raise Exception("Please specify environment variables: OPENAI_API_KEY or AZURE_OPENAI_API_KEY")
+    messages = [
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user", "content": prompt},
+    ]
+    response = get_client().chat.completions.create(
+        messages=messages,
+        model=deployment_name,
+    )
+
+    # get first element because prompt is single.
+    return response.choices[0].message.content

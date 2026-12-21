@@ -1,0 +1,17 @@
+def _run_flow_chat_stream(
+    loop: asyncio.BaseEventLoop,
+    client: Client,
+    interactive: bool,
+    json_data: Dict[str, Any],
+):
+    async def _streaming_call(_call_body: Dict[str, Any]):
+        async for out in client.chat_stream(**_call_body):
+            if out.choices:
+                text = out.choices[0].delta.content
+                reasoning_content = out.choices[0].delta.reasoning_content
+                if reasoning_content:
+                    yield reasoning_content
+                if text:
+                    yield text
+
+    loop.run_until_complete(_chat_stream(_streaming_call, interactive, json_data))

@@ -1,0 +1,29 @@
+def my_llm_tool(
+    prompt: str,
+    # for AOAI, deployment name is customized by user, not model name.
+    deployment_name: str,
+    max_tokens: int = 120,
+    temperature: float = 1.0,
+    top_p: float = 1.0,
+    n: int = 1,
+) -> str:
+    if "OPENAI_API_KEY" not in os.environ and "AZURE_OPENAI_API_KEY" not in os.environ:
+        # load environment variables from .env file
+        load_dotenv()
+
+    if "OPENAI_API_KEY" not in os.environ and "AZURE_OPENAI_API_KEY" not in os.environ:
+        raise Exception(
+            "Please specify environment variables: OPENAI_API_KEY or AZURE_OPENAI_API_KEY"
+        )
+    messages = [{"content": prompt, "role": "system"}]
+    response = get_client().chat.completions.create(
+        messages=messages,
+        model=deployment_name,
+        max_tokens=int(max_tokens),
+        temperature=float(temperature),
+        top_p=float(top_p),
+        n=int(n),
+    )
+
+    # get first element because prompt is single.
+    return response.choices[0].message.content

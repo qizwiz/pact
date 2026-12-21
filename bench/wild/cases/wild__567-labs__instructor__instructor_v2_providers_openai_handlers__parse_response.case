@@ -1,0 +1,39 @@
+def parse_response(
+    self,
+    response: Any,
+    response_model: type[BaseModel],
+    validation_context: dict[str, Any] | None = None,
+    strict: bool | None = None,
+    stream: bool | None = None,
+    is_async: bool = False,  # noqa: ARG002
+) -> Any:
+    """Parse tool call response."""
+    # Check for streaming
+    if self._should_parse_streaming(response_model, stream):
+        return self._parse_streaming_response(
+            response_model,
+            response,
+            validation_context,
+            strict,
+        )
+
+    # Check for incomplete output
+    if hasattr(response, "choices") and response.choices:
+        if response.choices[0].finish_reason == "length":
+            raise IncompleteOutputException(last_completion=response)
+
+    # Handle parallel tools (Iterable[Union[...]])
+    origin = get_origin(response_model)
+    if origin is TypingIterable:
+        return ParallelModel(response_model).from_response(
+            response, self.mode, validation_context, strict
+        )
+
+    # Standard tool call parsing
+    json_str = self._extract_tool_call_json(response)
+    parsed = response_model.model_validate_json(
+        json_str,
+        context=validation_context,
+        strict=strict,
+    )
+    return self._finalize_parsed_result(response_model, response, parsed)

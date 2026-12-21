@@ -1,0 +1,33 @@
+def stream_chat(
+    self, messages: Sequence[ChatMessage], **kwargs: Any
+) -> ChatResponseGen:
+    parameters = self._get_default_parameters()
+    parameters.update({**kwargs})
+    parameters["stream"] = True
+    parameters["incremental_output"] = True
+    parameters["result_format"] = "message"  # only use message format.
+    response = call_with_messages(
+        model=self.model_name,
+        messages=chat_message_to_dashscope_messages(messages),
+        api_key=self.api_key,
+        parameters=parameters,
+    )
+
+    def gen() -> ChatResponseGen:
+        content = ""
+        for r in response:
+            if r.status_code == HTTPStatus.OK:
+                top_choice = r.output.choices[0]
+                incremental_output = top_choice["message"]["content"]
+                role = top_choice["message"]["role"]
+                content += incremental_output
+                yield ChatResponse(
+                    message=ChatMessage(role=role, content=content),
+                    delta=incremental_output,
+                    raw=r,
+                )
+            else:
+                yield ChatResponse(message=ChatMessage(), raw=response)
+                return
+
+    return gen()

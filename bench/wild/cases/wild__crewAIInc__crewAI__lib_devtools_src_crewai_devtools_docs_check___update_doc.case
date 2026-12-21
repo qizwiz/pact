@@ -1,0 +1,38 @@
+def _update_doc(
+    reason: str,
+    section: str,
+    existing_content: str,
+    diff_context: str,
+    client: OpenAI,
+) -> str:
+    """Update an existing documentation page.
+
+    Args:
+        reason: Why this update is needed.
+        section: Which section to update.
+        existing_content: Current doc content.
+        diff_context: Relevant portion of the diff.
+        client: OpenAI client.
+
+    Returns:
+        Updated MDX content.
+    """
+    prompt = _UPDATE_DOC_PROMPT.format(
+        reason=reason,
+        section=section,
+        existing_content=existing_content,
+        diff_context=diff_context[:10000],
+    )
+
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": "You are a technical writer. Output only the complete updated MDX file.",
+            },
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.3,
+    )
+    return response.choices[0].message.content or ""

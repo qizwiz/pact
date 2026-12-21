@@ -1,0 +1,84 @@
+def format_llm_response(response, api, is_first_choice, response_format=None, streaming=False, outputs=None):
+    """
+    Format LLM response
+
+    If is_first_choice is false, it will directly return LLM response.
+    If is_first_choice is true, behavior as blow:
+        response_format: type: text
+            - n: None/1/2
+                Return the first choice content. Return type is string.
+            - stream: True
+                Return generator list of first choice content. Return type is generator[str]
+        response_format: type: json_object
+            - n : None/1/2
+                Return json dict of the first choice. Return type is dict
+            - stream: True
+                Return json dict of the first choice. Return type is dict
+            - outputs
+                Extract corresponding output in the json dict to the first choice. Return type is dict.
+
+    :param response: LLM response.
+    :type response:
+    :param api: API type of the LLM.
+    :type api: str
+    :param is_first_choice: If true, it will return the first item in response choices, else it will return all response
+    :type is_first_choice: bool
+    :param response_format: An object specifying the format that the model must output.
+    :type response_format: str
+    :param streaming: Indicates whether to stream the response
+    :type streaming: bool
+    :param outputs: Extract corresponding output in json format response
+    :type outputs: dict
+    :return: Formatted LLM response.
+    :rtype: Union[str, dict, Response]
+    """
+
+    def format_choice(item):
+        # response_format is one of text or json_object.
+        # https://platform.openai.com/docs/api-reference/chat/create#chat-create-response_format
+        if is_json_format:
+            result_dict = json.loads(item)
+            if not outputs:
+                return result_dict
+            # return the keys in outputs
+            output_results = {}
+            for key in outputs:
+                if key not in result_dict:
+                    raise InvalidOutputKeyError(f"Cannot find {key} in response {list(result_dict.keys())}")
+                output_results[key] = result_dict[key]
+            return output_results
+        # Return text format response
+        return item
+
+    def format_stream(llm_response):
+        cur_index = None
+        for chunk in llm_response:
+            if len(chunk.choices) > 0 and chunk.choices[0].delta.content:
+                if cur_index is None:
+                    cur_index = chunk.choices[0].index
+                if cur_index != chunk.choices[0].index:
+                    return
+                yield chunk.choices[0].delta.content
+
+    if not is_first_choice:
+        return response
+
+    is_json_format = isinstance(response_format, dict) and response_format.get("type", None) == "json_object"
+    if streaming:
+        if not is_json_format:
+            return format_stream(llm_response=response)
+        else:
+            content = "".join([item for item in format_stream(llm_response=response)])
+            return format_choice(content)
+    if api == "completion":
+        result = format_choice(response.choices[0].text)
+    else:
+        # When calling function/tool, function_call/tool_call response will be returned as a field in message,
+        # so we need return message directly. Otherwise, we only return content.
+        # https://platform.openai.com/docs/api-reference/chat/object#chat/object-choices
+        if response.choices[0].finish_reason in ["tool_calls", "function_calls"]:
+            response_content = response.model_dump()["choices"][0]["message"]
+        else:
+            response_content = getattr(response.choices[0].message, "content", "")
+        result = format_choice(response_content)
+    return result

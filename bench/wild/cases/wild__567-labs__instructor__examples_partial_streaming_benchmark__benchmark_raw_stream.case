@@ -1,0 +1,24 @@
+def benchmark_raw_stream() -> float:
+    # Use the same structured output schema as create_partial.
+    response_model = instructor.Partial[User]
+    response_format = {
+        "type": "json_schema",
+        "json_schema": {
+            "name": response_model.__name__,
+            "schema": make_strict_schema(response_model.model_json_schema()),
+            "strict": True,
+        },
+    }
+    start = time.perf_counter()
+    with openai_client.chat.completions.create(
+        model=MODEL,
+        reasoning_effort="none",
+        messages=MESSAGES,
+        response_format=response_format,
+        stream=True,
+    ) as stream:
+        output = "".join(
+            chunk.choices[0].delta.content or "" for chunk in stream if chunk.choices
+        )
+    result = User.model_validate_json(output)
+    return len(result.model_dump_json()) / (time.perf_counter() - start)

@@ -1,0 +1,43 @@
+def _generate_doc(
+    reason: str,
+    existing_content: str | None,
+    diff_context: str,
+    client: OpenAI,
+) -> str:
+    """Generate a new documentation page.
+
+    Args:
+        reason: Why this doc is needed.
+        existing_content: Existing doc content for style reference, or None.
+        diff_context: The code diff to document.
+        client: OpenAI client.
+
+    Returns:
+        Generated MDX content.
+    """
+    context = ""
+    if existing_content:
+        context = f"Reference existing doc for style:\n{existing_content[:5000]}"
+
+    diff_section = ""
+    if diff_context:
+        diff_section = f"Code changes:\n{diff_context[:10000]}"
+
+    prompt = _GENERATE_DOC_PROMPT.format(
+        reason=reason,
+        existing_content=context,
+        diff_context=diff_section,
+    )
+
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": "You are a technical writer. Output only MDX content.",
+            },
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.3,
+    )
+    return response.choices[0].message.content or ""

@@ -1,0 +1,19 @@
+def code_gen(client: AzureOpenAI, question: str) -> str:
+    sys_prompt = (
+        "I want you to act as a math expert specializing in Algebra, Geometry, and Calculus. "
+        "Given the question, develop python code to model the user's question. "
+        "Make sure only reply the executable code, no other words."
+    )
+    completion = client.chat.completions.create(
+        model=os.getenv("CHAT_DEPLOYMENT_NAME", "gpt-35-turbo"),
+        messages=[
+            {
+                "role": "system",
+                "content": sys_prompt,
+            },
+            {"role": "user", "content": question},
+        ],
+    )
+    raw_code = completion.choices[0].message.content
+    result = code_refine(raw_code)
+    return result

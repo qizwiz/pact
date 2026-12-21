@@ -1,0 +1,19 @@
+def stream_complete(
+    self, prompt: str, formatted: bool = False, **kwargs: Any
+) -> CompletionResponseGen:
+    """Get streaming completion."""
+
+    def gen() -> Generator[CompletionResponse, Any, Any]:
+        with GigaChat(**self._gigachat_kwargs) as giga:
+            chat = Chat(
+                model=self.model,
+                messages=[Messages(role="user", content=prompt)],
+            )
+
+            response = ""
+            for token in giga.stream(chat):
+                delta = token.choices[0].delta.content
+                response += delta
+                yield CompletionResponse(text=response, delta=delta)
+
+    return gen()

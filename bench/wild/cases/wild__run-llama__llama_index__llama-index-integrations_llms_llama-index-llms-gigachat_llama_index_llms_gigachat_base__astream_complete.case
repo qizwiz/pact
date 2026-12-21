@@ -1,0 +1,19 @@
+async def astream_complete(
+    self, prompt: str, **kwargs: Any
+) -> AsyncGenerator[CompletionResponse, Any]:
+    """Get streaming completion asynchronously."""
+
+    async def gen() -> AsyncGenerator[CompletionResponse, Any]:
+        async with GigaChat(**self._gigachat_kwargs) as giga:
+            chat = Chat(
+                model=self.model,
+                messages=[Messages(role="user", content=prompt)],
+            )
+
+            response = ""
+            async for token in giga.astream(chat):
+                delta = token.choices[0].delta.content
+                response += delta
+                yield CompletionResponse(text=response, delta=delta)
+
+    return gen()

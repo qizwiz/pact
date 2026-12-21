@@ -1,0 +1,18 @@
+def handle_output(response):
+    has_thinking = False
+    print("=" * 80)
+    reasoning_content = ""
+    for chunk in response:
+        delta_content = chunk.choices[0].delta.content
+        if hasattr(chunk.choices[0].delta, "reasoning_content"):
+            reasoning_content = chunk.choices[0].delta.reasoning_content
+        if reasoning_content:
+            if not has_thinking:
+                print("<thinking>", flush=True)
+            print(reasoning_content, end="", flush=True)
+            has_thinking = True
+        if delta_content:
+            if has_thinking:
+                print("</thinking>", flush=True)
+            print(delta_content, end="", flush=True)
+            has_thinking = False

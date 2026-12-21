@@ -1,0 +1,19 @@
+def chat(self, messages: Sequence[ChatMessage], **kwargs: Any) -> ChatResponse:
+    all_kwargs = self._get_all_kwargs(**kwargs)
+
+    if self._is_j2_model():
+        return self._j2_chat(messages, **all_kwargs)
+
+    messages = [message_to_ai21_message(message) for message in messages]
+    response = self._client.chat.completions.create(
+        messages=messages,
+        stream=False,
+        **all_kwargs,
+    )
+
+    message = from_ai21_message_to_chat_message(response.choices[0].message)
+
+    return ChatResponse(
+        message=message,
+        raw=response.to_dict(),
+    )

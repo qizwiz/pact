@@ -1,0 +1,6 @@
+567-labs/instructor
+crewAIInc/crewAI
+eosphoros-ai/DB-GPT
+geekan/MetaGPT
+microsoft/promptflow
+run-llama/llama_index

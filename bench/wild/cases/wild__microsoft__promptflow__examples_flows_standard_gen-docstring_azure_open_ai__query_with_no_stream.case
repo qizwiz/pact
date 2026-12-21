@@ -1,0 +1,18 @@
+def query_with_no_stream(self, text, **kwargs):
+    conversation_id = kwargs.pop('conversation', None)
+    messages = self.create_prompt(text, conversation_id)
+    self.validate_tokens(messages)
+    temperature = kwargs.pop("temperature", 0.1)
+    response = self.client.chat.completions.create(
+        model=self.engine,
+        messages=messages,
+        temperature=temperature,
+        max_tokens=self.max_tokens,
+        stream=False,
+        **kwargs,
+    )
+    response_role = response.choices[0].message.role
+    full_response = response.choices[0].message.content
+    self.add_to_conversation(text, "user", conversation_id=conversation_id)
+    self.add_to_conversation(full_response, response_role, conversation_id=conversation_id)
+    return full_response

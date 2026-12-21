@@ -1,0 +1,27 @@
+def _complete(self, prompt: str, **kwargs: Any) -> CompletionResponse:
+    if self._is_chat_model():
+        raise ValueError("This model is a chat model.")
+
+    all_kwargs = self._get_all_kwargs(**kwargs)
+    if self.max_tokens is None:
+        # NOTE: non-chat completion endpoint requires max_tokens to be set
+        max_tokens = self._get_max_token_for_prompt(prompt)
+        all_kwargs["max_tokens"] = max_tokens
+
+    response = completion_with_retry(
+        is_chat_model=self._is_chat_model(),
+        max_retries=self.max_retries,
+        prompt=prompt,
+        stream=False,
+        **all_kwargs,
+    )
+    if is_openai_v1():
+        text = response.choices[0].text
+    else:
+        text = response["choices"][0]["text"]
+
+    return CompletionResponse(
+        text=text,
+        raw=response,
+        additional_kwargs=self._get_response_token_counts(response),
+    )

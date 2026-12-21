@@ -1,0 +1,3 @@
+def get_choice_text(self, rsp: ChatCompletion) -> str:
+    """Required to provide the first text of choice"""
+    return rsp.choices[0].message.content if rsp.choices else ""

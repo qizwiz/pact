@@ -1,0 +1,5 @@
+def _is_length_stop(chunk: Any) -> bool:
+    try:
+        return chunk.data.choices[0].finish_reason == "length"
+    except (AttributeError, IndexError):
+        return False

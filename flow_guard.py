@@ -190,6 +190,27 @@ class Flow:
             return
         if isinstance(e, (ast.Lambda,)):
             return
+        if isinstance(e, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+            # Each `for` rebinds its target; each `if` filter holds for everything after
+            # it, so `x.choices[0] for x in xs if x.choices` reads a non-empty list.
+            f = set(facts)
+            for c in e.generators:
+                self.expr(c.iter, f, aliases, handled)
+                bound = {
+                    n.id
+                    for n in ast.walk(c.target)
+                    if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+                }
+                f = self.drop(f, bound)
+                for cond in c.ifs:
+                    self.expr(cond, f, aliases, handled)
+                    f = f | self.implied(cond, True, aliases)
+            if isinstance(e, ast.DictComp):
+                self.expr(e.key, f, aliases, handled)
+                self.expr(e.value, f, aliases, handled)
+            else:
+                self.expr(e.elt, f, aliases, handled)
+            return
         if (
             isinstance(e, ast.Subscript)
             and is_choices_list(e.value)

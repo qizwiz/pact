@@ -1,0 +1,22 @@
+def _analyze_diff(diff: str, client: OpenAI) -> DocsAnalysis:
+    """Analyze a git diff and determine what docs are needed.
+
+    Args:
+        diff: Git diff output.
+        client: OpenAI client.
+
+    Returns:
+        Structured analysis result with actions.
+    """
+    response = client.beta.chat.completions.parse(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": _ANALYZE_SYSTEM},
+            {"role": "user", "content": _ANALYZE_USER + diff[:50000]},
+        ],
+        temperature=0.2,
+        response_format=DocsAnalysis,
+    )
+    return response.choices[0].message.parsed or DocsAnalysis(
+        needs_docs=False, summary="Analysis failed."
+    )

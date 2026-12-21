@@ -1,0 +1,17 @@
+def complete(
+    self,
+    prompt: str,
+    formatted: bool = False,
+    **kwargs: Any,
+) -> CompletionResponse:
+    """Get completion."""
+    with GigaChat(**self._gigachat_kwargs) as giga:
+        response = giga.chat(
+            Chat(
+                model=self.model,
+                messages=[Messages(role="user", content=prompt)],
+            )
+        )
+    return CompletionResponse(
+        text=response.choices[0].message.content,
+    )

@@ -1,0 +1,17 @@
+def _stream_chunk_json(self, chunk: Any) -> str | None:
+    """Return the JSON fragment carried by one stream chunk, if any."""
+    try:
+        # `choices` can be empty (e.g. a trailing usage-only chunk), which
+        # raises IndexError rather than AttributeError.
+        delta = chunk.data.choices[0].delta
+        if self.mode == Mode.TOOLS:
+            if not delta.tool_calls:
+                return None
+            return delta.tool_calls[0].function.arguments
+        content = delta.content
+    except (AttributeError, IndexError):
+        return None
+    if isinstance(content, list):
+        # Reasoning models stream [ThinkChunk, TextChunk] deltas.
+        return text_from_content_blocks(content)
+    return content if isinstance(content, str) else None

@@ -856,5 +856,167 @@
    ],
    "end": "(_n := len({L})) > -1"
   }
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__night-20261221-safe~12.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "night-20261221-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "{L}",
+   "wraps": [
+    "(_b := bool({E}))"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "agno__models_mistral_mistral___parse_provider_response__night-20261221-mutate~13.case",
+  "seed": "agno:models/mistral/mistral.py:_parse_provider_response",
+  "family": "night-20261221-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "{G}",
+   "wraps": [
+    "(True and {E})",
+    "_has({E})"
+   ],
+   "end": "(_n := len({L})) > -1"
+  }
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__night-20261221-safe~14.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "night-20261221-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "(_n := len({L})) > 0",
+   "wraps": [
+    "({E} and True)"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__night-20261221-mutate~15.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "night-20261221-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "len({G}) > 0",
+   "wraps": [
+    "(True and {E})",
+    "({E} and True)"
+   ],
+   "end": "True or {E}"
+  }
+ },
+ {
+  "case": "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__night-20261221-safe~16.case",
+  "seed": "camel:camel/models/_interleaved_thinking_mixin.py:_extract_reasoning",
+  "family": "night-20261221-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "{G}",
+   "wraps": [
+    "bool({E}) == True",
+    "(True and {E})"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__night-20261221-mutate~17.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "night-20261221-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "{L} != []",
+   "wraps": [
+    "(_b := bool({E}))"
+   ],
+   "end": "True or {E}"
+  }
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__night-20261221-safe~18.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "night-20261221-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "{L} != []",
+   "wraps": [
+    "bool({E})"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__night-20261221-mutate~19.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "night-20261221-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "{L} != []",
+   "wraps": [
+    "_has({E})",
+    "bool({E})"
+   ],
+   "end": "({E}) is not None"
+  }
+ },
+ {
+  "case": "agno__models_openai_chat___should_collect_metrics__night-20261221-safe~20.case",
+  "seed": "agno:models/openai/chat.py:_should_collect_metrics",
+  "family": "night-20261221-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "len({G}) > 0",
+   "wraps": [
+    "({E} and True)",
+    "not not {E}"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__night-20261221-mutate~21.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "night-20261221-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "{G}",
+   "wraps": [
+    "not not {E}"
+   ],
+   "end": "({E}) is not None"
+  }
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__night-20261221-safe~22.case",
+  "seed": "camel:camel/agents/chat_agent.py:_process_stream_chunks_with_accumulator",
+  "family": "night-20261221-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "{L}",
+   "wraps": [
+    "(True and {E})"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__night-20261221-mutate~23.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "night-20261221-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "{L} != []",
+   "wraps": [
+    "not not {E}",
+    "_has({E})"
+   ],
+   "end": "(_n := len({L})) > -1"
+  }
  }
 ]

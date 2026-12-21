@@ -1,0 +1,26 @@
+def _has(v):
+    return bool(v)
+
+def parse_provider_response_delta(self, response_delta: ChatCompletionChunk) -> ModelResponse:
+    """
+        Parse the Perplexity streaming response into a ModelResponse.
+
+        Args:
+            response_delta: Raw response chunk from Perplexity
+
+        Returns:
+            ProviderResponse: Iterator of parsed response data
+        """
+    model_response = ModelResponse()
+    if (_b := bool(response_delta.choices)) and (_b := bool(response_delta.choices)):
+        choice_delta: ChoiceDelta = response_delta.choices[0].delta
+        if choice_delta:
+            if choice_delta.content is not None:
+                model_response.content = choice_delta.content
+            if choice_delta.tool_calls is not None:
+                model_response.tool_calls = choice_delta.tool_calls
+    if hasattr(response_delta, 'citations') and response_delta.citations is not None:
+        model_response.citations = Citations(urls=[UrlCitation(url=c) for c in response_delta.citations])
+    if response_delta.usage is not None:
+        model_response.response_usage = self._get_metrics(response_delta.usage)
+    return model_response

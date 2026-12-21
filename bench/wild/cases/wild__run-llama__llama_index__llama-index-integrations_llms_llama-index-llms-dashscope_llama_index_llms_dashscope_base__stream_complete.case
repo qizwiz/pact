@@ -1,0 +1,31 @@
+def stream_complete(
+    self, prompt: str, formatted: bool = False, **kwargs: Any
+) -> CompletionResponseGen:
+    message, parameters = self._get_input_parameters(prompt=prompt, kwargs=kwargs)
+    parameters["incremental_output"] = True
+    parameters["stream"] = True
+    responses = call_with_messages(
+        model=self.model_name,
+        messages=chat_message_to_dashscope_messages([message]),
+        api_key=self.api_key,
+        parameters=parameters,
+    )
+
+    def gen() -> CompletionResponseGen:
+        content = ""
+        for response in responses:
+            if response.status_code == HTTPStatus.OK:
+                top_choice = response.output.choices[0]
+                incremental_output = top_choice["message"]["content"]
+                if not incremental_output:
+                    incremental_output = ""
+
+                content += incremental_output
+                yield CompletionResponse(
+                    text=content, delta=incremental_output, raw=response
+                )
+            else:
+                yield CompletionResponse(text="", raw=response)
+                return
+
+    return gen()

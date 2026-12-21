@@ -1,0 +1,17 @@
+def complete(
+    self, prompt: str, formatted: bool = False, **kwargs: Any
+) -> CompletionResponse:
+    all_kwargs = self._get_all_kwargs(**kwargs)
+
+    response = self._client.serverless.completions.complete(
+        serverless_completions_body={
+            "prompt": prompt,
+            "stream": False,
+            **all_kwargs,
+        },
+    )
+    return CompletionResponse(
+        text=response.choices[0].text,
+        additional_kwargs={"usage": _dump(response.usage)},
+        raw=_dump(response),
+    )

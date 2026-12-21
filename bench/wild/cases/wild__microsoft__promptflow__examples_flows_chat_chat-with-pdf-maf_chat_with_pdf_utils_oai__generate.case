@@ -1,0 +1,8 @@
+def generate(self, messages: list, **kwargs) -> List[float]:
+    # chat api may return message with no content.
+    message = self.client.chat.completions.create(
+        model=os.environ.get("CHAT_MODEL_DEPLOYMENT_NAME"),
+        messages=messages,
+        **kwargs,
+    ).choices[0].message
+    return getattr(message, "content", "")

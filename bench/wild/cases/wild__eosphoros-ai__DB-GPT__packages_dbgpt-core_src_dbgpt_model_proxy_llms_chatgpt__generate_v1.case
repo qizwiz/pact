@@ -1,0 +1,31 @@
+async def generate_v1(
+    self, messages: List[Dict[str, Any]], payload: Dict[str, Any]
+) -> ModelOutput:
+    chat_completion = await self._create_chat_completion(messages, payload)
+    reasoning_content = ""
+    message_obj = chat_completion.choices[0].message
+    if hasattr(message_obj, "reasoning_content"):
+        reasoning_content = message_obj.reasoning_content
+    text = chat_completion.choices[0].message.content
+    usage = chat_completion.usage.dict()
+    tool_calls = None
+    raw_tool_calls = getattr(message_obj, "tool_calls", None) or None
+    if raw_tool_calls:
+        tool_calls = [
+            {
+                "id": tl.id,
+                "type": getattr(tl, "type", "function"),
+                "function": {
+                    "name": tl.function.name,
+                    "arguments": tl.function.arguments,
+                },
+            }
+            for tl in raw_tool_calls
+        ]
+    return ModelOutput.build(
+        text,
+        reasoning_content,
+        usage=usage,
+        tool_calls=tool_calls,
+        finish_reason=chat_completion.choices[0].finish_reason,
+    )

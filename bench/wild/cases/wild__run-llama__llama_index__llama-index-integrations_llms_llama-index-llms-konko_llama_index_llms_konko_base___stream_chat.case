@@ -1,0 +1,46 @@
+def _stream_chat(
+    self, messages: Sequence[ChatMessage], **kwargs: Any
+) -> ChatResponseGen:
+    if not self._is_chat_model():
+        raise ValueError("This model is not a chat model.")
+
+    message_dicts = to_openai_message_dicts(messages)
+    all_kwargs = self._get_all_kwargs(**kwargs)
+
+    def gen() -> ChatResponseGen:
+        content = ""
+        for response in completion_with_retry(
+            is_chat_model=self._is_chat_model(),
+            max_retries=self.max_retries,
+            messages=message_dicts,
+            stream=True,
+            **all_kwargs,
+        ):
+            if is_openai_v1():
+                if len(response.choices) == 0 and response.prompt_annotations:
+                    continue
+                delta = (
+                    response.choices[0].delta if len(response.choices) > 0 else {}
+                )
+                role_value = delta.role
+                content_delta = delta.content or ""
+            else:
+                if "choices" not in response or len(response["choices"]) == 0:
+                    continue
+                delta = response["choices"][0].get("delta", {})
+                role_value = delta["role"]
+                content_delta = delta["content"] or ""
+
+            role = role_value if role_value is not None else "assistant"
+            content += content_delta
+            yield ChatResponse(
+                message=ChatMessage(
+                    role=role,
+                    content=content,
+                ),
+                delta=content_delta,
+                raw=response,
+                additional_kwargs=self._get_response_token_counts(response),
+            )
+
+    return gen()

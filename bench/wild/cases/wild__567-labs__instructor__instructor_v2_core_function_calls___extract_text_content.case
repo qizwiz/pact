@@ -1,0 +1,36 @@
+def _extract_text_content(completion: Any) -> str:
+    """Extract text content from various completion formats."""
+    # OpenAI format
+    if hasattr(completion, "choices"):
+        content = completion.choices[0].message.content
+        if isinstance(content, list):
+            return text_from_content_blocks(content) or ""
+        return content or ""
+
+    # Simple text format
+    if hasattr(completion, "text"):
+        return completion.text
+
+    # Anthropic format
+    if hasattr(completion, "content"):
+        text_blocks = [c for c in completion.content if c.type == "text"]
+        if text_blocks:
+            return text_blocks[0].text
+
+    # Bedrock format
+    if isinstance(completion, dict) and "output" in completion:
+        try:
+            output = completion.get("output")
+            if not isinstance(output, dict):
+                return ""
+            message = output.get("message")
+            if not isinstance(message, dict):
+                return ""
+            content = message.get("content")
+            if not isinstance(content, list):
+                return ""
+            return content[0].get("text")
+        except (AttributeError, IndexError):
+            pass
+
+    return ""

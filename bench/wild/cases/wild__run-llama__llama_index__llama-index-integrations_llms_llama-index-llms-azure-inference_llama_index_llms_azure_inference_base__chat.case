@@ -1,0 +1,11 @@
+def chat(self, messages: Sequence[ChatMessage], **kwargs: Any) -> ChatResponse:
+    messages = to_inference_message(messages)
+    all_kwargs = self._get_all_kwargs(**kwargs)
+    response = self._client.complete(messages=messages, **all_kwargs)
+
+    response_message = from_inference_message(response.choices[0].message)
+
+    return ChatResponse(
+        message=response_message,
+        raw=response.as_dict(),
+    )

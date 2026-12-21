@@ -1,0 +1,42 @@
+def query_planner(question: str, plan=False) -> QueryPlan:
+    messages = [
+        {
+            "role": "system",
+            "content": "You are a world class query planning algorithm capable of breaking apart questions into its depenencies queries such that the answers can be used to inform the parent question. Do not answer the questions, simply provide correct compute graph with good specific questions to ask and relevant dependencies. Before you call the function, think step by step to get a better understanding the problem.",
+        },
+        {
+            "role": "user",
+            "content": f"Consider: {question}\nGenerate the correct query plan.",
+        },
+    ]
+
+    if plan:
+        messages.append(
+            {
+                "role": "assistant",
+                "content": "Lets think step by step to find correct set of queries and its dependencies and not make any assuptions on what is known.",
+            },
+        )
+        completion = client.chat.completions.create(
+            model="gpt-6-luna",
+            temperature=0,
+            messages=messages,
+            max_completion_tokens=1000,
+        )
+
+        messages.append(completion.choices[0].message.model_dump(exclude_none=True))
+
+        messages.append(
+            {
+                "role": "user",
+                "content": "Using that information produce the complete and correct query plan.",
+            }
+        )
+
+    return client.chat.completions.create(
+        model="gpt-6-luna",
+        temperature=0,
+        response_model=QueryPlan,
+        messages=messages,
+        max_completion_tokens=1000,
+    )

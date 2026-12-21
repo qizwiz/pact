@@ -1,0 +1,778 @@
+[
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-ai21_llama_index_llms_ai21_base__chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-ai21/llama_index/llms/ai21/base.py:238",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-ai21_llama_index_llms_ai21_base__achat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-ai21/llama_index/llms/ai21/base.py:259",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-ai21_llama_index_llms_ai21_base__astream_chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-ai21/llama_index/llms/ai21/base.py:284",
+  "licence": "MIT",
+  "reason": "r.choices[0] read on each streamed chunk; only isinstance check, no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-ai21_llama_index_llms_ai21_base__stream_chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-ai21/llama_index/llms/ai21/base.py:405",
+  "licence": "MIT",
+  "reason": "r.choices[0] read on each streamed chunk; only isinstance check, no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-azure-inference_llama_index_llms_azure_inference_base__chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-azure-inference/llama_index/llms/azure_inference/base.py:369",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-azure-inference_llama_index_llms_azure_inference_base__stream_chat.case",
+  "label": "SAFE",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-azure-inference/llama_index/llms/azure_inference/base.py:399",
+  "licence": "MIT",
+  "reason": "chunk.choices[0] guarded by \"if len(chunk.choices) > 0 else None\""
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-azure-inference_llama_index_llms_azure_inference_base__achat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-azure-inference/llama_index/llms/azure_inference/base.py:433",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-azure-inference_llama_index_llms_azure_inference_base__astream_chat.case",
+  "label": "SAFE",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-azure-inference/llama_index/llms/azure_inference/base.py:456",
+  "licence": "MIT",
+  "reason": "chunk.choices[0] guarded by \"if chunk.choices else None\" in conditional expression"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-dashscope_llama_index_llms_dashscope_base__stream_complete.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-dashscope/llama_index/llms/dashscope/base.py:441",
+  "licence": "MIT",
+  "reason": "response.output.choices[0] on streamed chunk; status_code check does not rule out empty"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-dashscope_llama_index_llms_dashscope_base__stream_chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-dashscope/llama_index/llms/dashscope/base.py:506",
+  "licence": "MIT",
+  "reason": "r.output.choices[0] on streamed chunk; status_code check does not rule out empty"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-dashscope_llama_index_llms_dashscope_base__astream_complete.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-dashscope/llama_index/llms/dashscope/base.py:541",
+  "licence": "MIT",
+  "reason": "response.output.choices[0] on streamed chunk; status_code check does not rule out empty"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-dashscope_llama_index_llms_dashscope_base__astream_chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-dashscope/llama_index/llms/dashscope/base.py:575",
+  "licence": "MIT",
+  "reason": "response.output.choices[0] on streamed chunk; status_code check does not rule out empty"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-friendli_llama_index_llms_friendli_base__chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-friendli/llama_index/llms/friendli/base.py:123",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-friendli_llama_index_llms_friendli_base__complete.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-friendli/llama_index/llms/friendli/base.py:141",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-friendli_llama_index_llms_friendli_base__achat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-friendli/llama_index/llms/friendli/base.py:216",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-friendli_llama_index_llms_friendli_base__acomplete.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-friendli/llama_index/llms/friendli/base.py:236",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-gigachat_llama_index_llms_gigachat_base__acomplete.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-gigachat/llama_index/llms/gigachat/base.py:86",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-gigachat_llama_index_llms_gigachat_base__complete.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-gigachat/llama_index/llms/gigachat/base.py:105",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-gigachat_llama_index_llms_gigachat_base__achat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-gigachat/llama_index/llms/gigachat/base.py:124",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-gigachat_llama_index_llms_gigachat_base__chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-gigachat/llama_index/llms/gigachat/base.py:148",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-gigachat_llama_index_llms_gigachat_base__astream_complete.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-gigachat/llama_index/llms/gigachat/base.py:172",
+  "licence": "MIT",
+  "reason": "token.choices[0] read on each streamed token with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-gigachat_llama_index_llms_gigachat_base__stream_complete.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-gigachat/llama_index/llms/gigachat/base.py:193",
+  "licence": "MIT",
+  "reason": "token.choices[0] read on each streamed token with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-huggingface-api_llama_index_llms_huggingface_api_base__chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-huggingface-api/llama_index/llms/huggingface_api/base.py:283",
+  "licence": "MIT",
+  "reason": "output.choices[0] read twice on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-huggingface-api_llama_index_llms_huggingface_api_base__stream_chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-huggingface-api/llama_index/llms/huggingface_api/base.py:330",
+  "licence": "MIT",
+  "reason": "chunk.choices[0] read on each streamed chunk with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-huggingface-api_llama_index_llms_huggingface_api_base__achat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-huggingface-api/llama_index/llms/huggingface_api/base.py:403",
+  "licence": "MIT",
+  "reason": "output.choices[0] read twice on API result with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-huggingface-api_llama_index_llms_huggingface_api_base__astream_chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-huggingface-api/llama_index/llms/huggingface_api/base.py:452",
+  "licence": "MIT",
+  "reason": "chunk.choices[0].finish_reason read first on each streamed chunk, unguarded"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-konko_llama_index_llms_konko_base___chat.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-konko/llama_index/llms/konko/base.py:274",
+  "licence": "MIT",
+  "reason": "openai-v1 branch reads response.choices[0] with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-konko_llama_index_llms_konko_base___stream_chat.case",
+  "label": "SAFE",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-konko/llama_index/llms/konko/base.py:299",
+  "licence": "MIT",
+  "reason": "v1 read guarded by \"if len(response.choices) > 0 else {}\"; dict branch skips empty"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-konko_llama_index_llms_konko_base___complete.case",
+  "label": "BUG",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-konko/llama_index/llms/konko/base.py:382",
+  "licence": "MIT",
+  "reason": "openai-v1 branch reads response.choices[0] with no emptiness check"
+ },
+ {
+  "case": "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-konko_llama_index_llms_konko_base___stream_complete.case",
+  "label": "SAFE",
+  "family": "wild-llama_index",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-konko/llama_index/llms/konko/base.py:410",
+  "licence": "MIT",
+  "reason": "both branches read choices[0] only under len(...) > 0 check"
+ },
+ {
+  "case": "wild__567-labs__instructor__examples_partial_streaming_benchmark__benchmark_raw_stream.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:examples/partial_streaming/benchmark.py:26",
+  "licence": "MIT",
+  "reason": "generator filters with 'if chunk.choices' before chunk.choices[0]"
+ },
+ {
+  "case": "wild__567-labs__instructor__examples_query_planner_execution_query_planner_execution__query_planner.case",
+  "label": "BUG",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:examples/query_planner_execution/query_planner_execution.py:113",
+  "licence": "MIT",
+  "reason": "completion.choices[0] read in plan branch with no emptiness check"
+ },
+ {
+  "case": "wild__567-labs__instructor__examples_vision_run_raw__extract_table.case",
+  "label": "BUG",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:examples/vision/run_raw.py:19",
+  "licence": "MIT",
+  "reason": "completion.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_core_function_calls___handle_incomplete_output.case",
+  "label": "BUG",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/core/function_calls.py:42",
+  "licence": "MIT",
+  "reason": "only hasattr check before completion.choices[0]; empty list not ruled out"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_core_function_calls___extract_text_content.case",
+  "label": "BUG",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/core/function_calls.py:55",
+  "licence": "MIT",
+  "reason": "only hasattr(completion,'choices') checked; empty list reaches choices[0]"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_anthropic_handlers___parse_json_response.case",
+  "label": "BUG",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/anthropic/handlers.py:709",
+  "licence": "MIT",
+  "reason": "only hasattr(response,'choices') before response.choices[0]"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_mistral_handlers___stream_chunk_json.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/mistral/handlers.py:90",
+  "licence": "MIT",
+  "reason": "read inside try with except (AttributeError, IndexError)"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_mistral_handlers___is_length_stop.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/mistral/handlers.py:109",
+  "licence": "MIT",
+  "reason": "read inside try with except (AttributeError, IndexError)"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_mistral_handlers__parse_response.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/mistral/handlers.py:365",
+  "licence": "MIT",
+  "reason": "only read is under 'hasattr and response.choices' truth test"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_openai_handlers__extract_streaming_json.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/openai/handlers.py:500",
+  "licence": "MIT",
+  "reason": "nested generator skips chunks with falsy choices before every choices[0]"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_openai_handlers__extract_streaming_json_async.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/openai/handlers.py:575",
+  "licence": "MIT",
+  "reason": "nested generator skips chunks with falsy choices before every choices[0]"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_openai_handlers___parse_json_response.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/openai/handlers.py:787",
+  "licence": "MIT",
+  "reason": "only read is under 'hasattr and response.choices' truth test"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_openai_handlers__parse_response.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/openai/handlers.py:879",
+  "licence": "MIT",
+  "reason": "only read is under 'hasattr and response.choices' truth test"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_perplexity_handlers__reask_perplexity_json.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/perplexity/handlers.py:15",
+  "licence": "MIT",
+  "reason": "getattr(response,'choices',None) truth test guards the read"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_writer_handlers___extract_reask_message.case",
+  "label": "SAFE",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/writer/handlers.py:33",
+  "licence": "MIT",
+  "reason": "'hasattr and response.choices' truth test guards the read"
+ },
+ {
+  "case": "wild__567-labs__instructor__instructor_v2_providers_writer_handlers__parse_response.case",
+  "label": "BUG",
+  "family": "wild-instructor",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/writer/handlers.py:276",
+  "licence": "MIT",
+  "reason": "response.choices[0] read twice with no emptiness check"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_azure_completion___process_completion_response.case",
+  "label": "SAFE",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/azure/completion.py:877",
+  "licence": "MIT",
+  "reason": "raises if not response.choices before choices[0]"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_azure_completion___process_streaming_update.case",
+  "label": "SAFE",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/azure/completion.py:999",
+  "licence": "MIT",
+  "reason": "read under 'if update.choices'"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_openai_completion___handle_streaming_completion.case",
+  "label": "SAFE",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/openai/completion.py:2800",
+  "licence": "MIT",
+  "reason": "parsed read under 'if final_completion.choices'; stream loop skips empty choices"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_openai_completion___ahandle_streaming_completion.case",
+  "label": "SAFE",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/openai/completion.py:3138",
+  "licence": "MIT",
+  "reason": "both stream loops skip chunks with empty choices before choices[0]"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_crewai-tools_src_crewai_tools_tools_ai_mind_tool_ai_mind_tool___run.case",
+  "label": "BUG",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai-tools/src/crewai_tools/tools/ai_mind_tool/ai_mind_tool.py:84",
+  "licence": "MIT",
+  "reason": "only isinstance check before completion.choices[0]; empty list not ruled out"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_devtools_src_crewai_devtools_cli__translate_release_notes.case",
+  "label": "SAFE",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/devtools/src/crewai_devtools/cli.py:477",
+  "licence": "MIT",
+  "reason": "read inside try whose except Exception returns a fallback"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_devtools_src_crewai_devtools_cli___generate_release_notes.case",
+  "label": "BUG",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/devtools/src/crewai_devtools/cli.py:924",
+  "licence": "MIT",
+  "reason": "response.choices[0] read outside the try, no emptiness check"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_devtools_src_crewai_devtools_docs_check___analyze_diff.case",
+  "label": "BUG",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/devtools/src/crewai_devtools/docs_check.py:170",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_devtools_src_crewai_devtools_docs_check___generate_doc.case",
+  "label": "BUG",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/devtools/src/crewai_devtools/docs_check.py:194",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_devtools_src_crewai_devtools_docs_check___update_doc.case",
+  "label": "BUG",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/devtools/src/crewai_devtools/docs_check.py:239",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__crewAIInc__crewAI__lib_devtools_src_crewai_devtools_docs_check___translate_doc.case",
+  "label": "BUG",
+  "family": "wild-crewAI",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/devtools/src/crewai_devtools/docs_check.py:279",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__eosphoros-ai__DB-GPT__examples_client_client_openai_chat__handle_output.case",
+  "label": "BUG",
+  "family": "wild-DB-GPT",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:examples/client/client_openai_chat.py:67",
+  "licence": "MIT",
+  "reason": "streamed chunk.choices[0] read with no check on chunk.choices"
+ },
+ {
+  "case": "wild__eosphoros-ai__DB-GPT__packages_dbgpt-client_src_dbgpt_client__cli___run_flow_chat_stream.case",
+  "label": "SAFE",
+  "family": "wild-DB-GPT",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-client/src/dbgpt_client/_cli.py:459",
+  "licence": "MIT",
+  "reason": "nested generator reads only under 'if out.choices'"
+ },
+ {
+  "case": "wild__eosphoros-ai__DB-GPT__packages_dbgpt-client_src_dbgpt_client__cli___run_flow_chat.case",
+  "label": "SAFE",
+  "family": "wild-DB-GPT",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-client/src/dbgpt_client/_cli.py:478",
+  "licence": "MIT",
+  "reason": "nested _call reads only under 'if res.choices'"
+ },
+ {
+  "case": "wild__eosphoros-ai__DB-GPT__packages_dbgpt-core_src_dbgpt_model_llm_llama_cpp_llama_cpp_server__chat_generate_stream.case",
+  "label": "SAFE",
+  "family": "wild-DB-GPT",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-core/src/dbgpt/model/llm/llama_cpp/llama_cpp_server.py:80",
+  "licence": "MIT",
+  "reason": "loop continues when len(r.choices)==0 before every read"
+ },
+ {
+  "case": "wild__eosphoros-ai__DB-GPT__packages_dbgpt-core_src_dbgpt_model_llm_llama_cpp_llama_cpp_server__generate.case",
+  "label": "SAFE",
+  "family": "wild-DB-GPT",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-core/src/dbgpt/model/llm/llama_cpp/llama_cpp_server.py:172",
+  "licence": "MIT",
+  "reason": "raises if not resp.choices before every read"
+ },
+ {
+  "case": "wild__eosphoros-ai__DB-GPT__packages_dbgpt-core_src_dbgpt_model_proxy_llms_chatgpt__generate_v1.case",
+  "label": "BUG",
+  "family": "wild-DB-GPT",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-core/src/dbgpt/model/proxy/llms/chatgpt.py:370",
+  "licence": "MIT",
+  "reason": "chat_completion.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__eosphoros-ai__DB-GPT__packages_dbgpt-core_src_dbgpt_model_proxy_llms_chatgpt__generate_stream_v1.case",
+  "label": "SAFE",
+  "family": "wild-DB-GPT",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-core/src/dbgpt/model/proxy/llms/chatgpt.py:402",
+  "licence": "MIT",
+  "reason": "loop continues when len(r.choices)==0 before every read"
+ },
+ {
+  "case": "wild__eosphoros-ai__DB-GPT__packages_dbgpt-core_src_dbgpt_model_proxy_llms_litellm__generate.case",
+  "label": "SAFE",
+  "family": "wild-DB-GPT",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-core/src/dbgpt/model/proxy/llms/litellm.py:231",
+  "licence": "MIT",
+  "reason": "read inside try whose except Exception returns an error output"
+ },
+ {
+  "case": "wild__geekan__MetaGPT__metagpt_ext_spo_utils_llm_client__responser.case",
+  "label": "BUG",
+  "family": "wild-MetaGPT",
+  "source": "geekan/MetaGPT@11cdf466d042:metagpt/ext/spo/utils/llm_client.py:53",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__geekan__MetaGPT__metagpt_provider_ark_api___achat_completion_stream.case",
+  "label": "SAFE",
+  "family": "wild-MetaGPT",
+  "source": "geekan/MetaGPT@11cdf466d042:metagpt/provider/ark_api.py:74",
+  "licence": "MIT",
+  "reason": "read is in conditional expression guarded by 'if chunk.choices'"
+ },
+ {
+  "case": "wild__geekan__MetaGPT__metagpt_provider_dashscope_api___achat_completion_stream.case",
+  "label": "BUG",
+  "family": "wild-MetaGPT",
+  "source": "geekan/MetaGPT@11cdf466d042:metagpt/provider/dashscope_api.py:219",
+  "licence": "MIT",
+  "reason": "chunk.output.choices[0] read with no emptiness check (only external _check_response)"
+ },
+ {
+  "case": "wild__geekan__MetaGPT__metagpt_provider_openai_api___achat_completion_stream.case",
+  "label": "SAFE",
+  "family": "wild-MetaGPT",
+  "source": "geekan/MetaGPT@11cdf466d042:metagpt/provider/openai_api.py:92",
+  "licence": "MIT",
+  "reason": "loop skips chunks with empty choices before choices[0]"
+ },
+ {
+  "case": "wild__geekan__MetaGPT__metagpt_provider_openai_api__get_choice_function_arguments.case",
+  "label": "BUG",
+  "family": "wild-MetaGPT",
+  "source": "geekan/MetaGPT@11cdf466d042:metagpt/provider/openai_api.py:230",
+  "licence": "MIT",
+  "reason": "rsp.choices[0] read first with no emptiness check"
+ },
+ {
+  "case": "wild__geekan__MetaGPT__metagpt_provider_openai_api__get_choice_text.case",
+  "label": "SAFE",
+  "family": "wild-MetaGPT",
+  "source": "geekan/MetaGPT@11cdf466d042:metagpt/provider/openai_api.py:265",
+  "licence": "MIT",
+  "reason": "read guarded by 'if rsp.choices' conditional expression"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flex-flows_basic_llm__my_llm_tool.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flex-flows/basic/llm.py:28",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_chat_chat-with-pdf_chat_with_pdf_utils_oai__generate.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/chat/chat-with-pdf/chat_with_pdf/utils/oai.py:82",
+  "licence": "MIT",
+  "reason": ".choices[0] read directly on the create() result, no check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_chat_chat-with-pdf_chat_with_pdf_utils_oai__stream.case",
+  "label": "SAFE",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/chat/chat-with-pdf/chat_with_pdf/utils/oai.py:101",
+  "licence": "MIT",
+  "reason": "loop skips chunks with empty choices before chunk.choices[0]"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_chat_chat-with-pdf-maf_chat_with_pdf_utils_oai__generate.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/chat/chat-with-pdf-maf/chat_with_pdf/utils/oai.py:82",
+  "licence": "MIT",
+  "reason": ".choices[0] read directly on the create() result, no check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_chat_chat-with-pdf-maf_chat_with_pdf_utils_oai__stream.case",
+  "label": "SAFE",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/chat/chat-with-pdf-maf/chat_with_pdf/utils/oai.py:101",
+  "licence": "MIT",
+  "reason": "loop skips chunks with empty choices before chunk.choices[0]"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_evaluation_eval-multi-turn-metrics-maf_workflow___llm_call.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/evaluation/eval-multi-turn-metrics-maf/workflow.py:98",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_evaluation_eval-qna-non-rag-maf_workflow___llm_call.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/evaluation/eval-qna-non-rag-maf/workflow.py:111",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_evaluation_eval-qna-rag-metrics-maf_workflow___llm_call.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/evaluation/eval-qna-rag-metrics-maf/workflow.py:118",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_evaluation_eval-single-turn-metrics-maf_workflow___llm_call.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/evaluation/eval-single-turn-metrics-maf/workflow.py:152",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_standard_basic_hello__my_python_tool.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/standard/basic/hello.py:37",
+  "licence": "MIT",
+  "reason": "response.choices[0].text read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_standard_basic-with-connection_hello__my_python_tool.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/standard/basic-with-connection/hello.py:39",
+  "licence": "MIT",
+  "reason": "response.choices[0].text read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_standard_gen-docstring_azure_open_ai__query_with_no_stream.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/standard/gen-docstring/azure_open_ai.py:134",
+  "licence": "MIT",
+  "reason": "response.choices[0] read twice with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_standard_gen-docstring_azure_open_ai__query_with_stream.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/standard/gen-docstring/azure_open_ai.py:153",
+  "licence": "MIT",
+  "reason": "streamed chunk.choices[0] read with no check on chunk.choices"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_standard_gen-docstring_azure_open_ai__async_query_with_no_stream.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/standard/gen-docstring/azure_open_ai.py:179",
+  "licence": "MIT",
+  "reason": "response.choices[0] read twice with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_flows_standard_gen-docstring_azure_open_ai__async_query_with_stream.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/flows/standard/gen-docstring/azure_open_ai.py:198",
+  "licence": "MIT",
+  "reason": "streamed chunk.choices[0] read with no check on chunk.choices"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_tutorials_tracing_custom-otlp-collector_llm__my_llm_tool.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/tutorials/tracing/custom-otlp-collector/llm.py:26",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__examples_tutorials_tracing_math_to_code__code_gen.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:examples/tutorials/tracing/math_to_code.py:56",
+  "licence": "MIT",
+  "reason": "completion.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__src_promptflow-core_promptflow_core__prompty_utils__format_llm_response.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-core/promptflow/core/_prompty_utils.py:205",
+  "licence": "MIT",
+  "reason": "stream path guarded by len>0, but non-stream response.choices[0] reads are unchecked"
+ },
+ {
+  "case": "wild__microsoft__promptflow__src_promptflow-evals_samples_evaluate-target_askwiki_askwiki__augmented_qa.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-evals/samples/evaluate-target/askwiki/askwiki.py:150",
+  "licence": "MIT",
+  "reason": "response.choices[0] read with no emptiness check"
+ },
+ {
+  "case": "wild__microsoft__promptflow__src_promptflow-tools_promptflow_tools_aoai__completion.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-tools/promptflow/tools/aoai.py:31",
+  "licence": "MIT",
+  "reason": "stream generator guarded, but non-stream response.choices[0].text unchecked"
+ },
+ {
+  "case": "wild__microsoft__promptflow__src_promptflow-tools_promptflow_tools_common__post_process_chat_api_response.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-tools/promptflow/tools/common.py:884",
+  "licence": "MIT",
+  "reason": "stream path guarded, but non-stream completion.choices[0] unchecked"
+ },
+ {
+  "case": "wild__microsoft__promptflow__src_promptflow-tools_promptflow_tools_openai__completion.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-tools/promptflow/tools/openai.py:31",
+  "licence": "MIT",
+  "reason": "stream generator guarded, but non-stream response.choices[0].text unchecked"
+ },
+ {
+  "case": "wild__microsoft__promptflow__src_promptflow-tracing_promptflow_tracing__openai_utils__get_openai_metrics_for_chat_api.case",
+  "label": "SAFE",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-tracing/promptflow/tracing/_openai_utils.py:94",
+  "licence": "MIT",
+  "reason": "chunk.choices truth test guards read; also inside try/except Exception"
+ },
+ {
+  "case": "wild__microsoft__promptflow__src_promptflow-tracing_promptflow_tracing__openai_utils__get_openai_metrics_for_completion_api.case",
+  "label": "SAFE",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-tracing/promptflow/tracing/_openai_utils.py:156",
+  "licence": "MIT",
+  "reason": "chunk.choices truth test guards read; also inside try/except Exception"
+ },
+ {
+  "case": "wild__microsoft__promptflow__src_promptflow-tracing_promptflow_tracing__openai_utils__get_generated_message.case",
+  "label": "SAFE",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-tracing/promptflow/tracing/_openai_utils.py:252",
+  "licence": "MIT",
+  "reason": "item.choices truth test precedes every item.choices[0] in the same and-chain"
+ },
+ {
+  "case": "wild__microsoft__promptflow__src_promptflow-tracing_promptflow_tracing__trace__enrich_span_with_llm_output.case",
+  "label": "BUG",
+  "family": "wild-promptflow",
+  "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-tracing/promptflow/tracing/_trace.py:389",
+  "licence": "MIT",
+  "reason": "output.choices[0] read after isinstance checks only, no emptiness check"
+ }
+]

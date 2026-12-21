@@ -1,0 +1,58 @@
+def completion(
+    self,
+    prompt: PromptTemplate,
+    model: Engine = Engine.TEXT_DAVINCI_003,
+    suffix: str = None,
+    max_tokens: int = 16,
+    temperature: float = 1.0,
+    top_p: float = 1.0,
+    n: int = 1,
+    # stream is a hidden to the end user, it is only supposed to be set by the executor.
+    stream: bool = False,
+    logprobs: int = None,
+    echo: bool = False,
+    stop: list = None,
+    presence_penalty: float = None,
+    frequency_penalty: float = None,
+    best_of: int = 1,
+    logit_bias: dict = {},
+    user: str = "",
+    **kwargs,
+):
+    prompt = render_jinja_template(prompt, trim_blocks=True, keep_trailing_newline=True, **kwargs)
+    # TODO: remove below type conversion after client can pass json rather than string.
+    echo = to_bool(echo)
+    stream = to_bool(stream)
+    response = self._client.completions.create(
+        prompt=prompt,
+        model=model.value if isinstance(model, Enum) else model,
+        # empty string suffix should be treated as None.
+        suffix=suffix if suffix else None,
+        max_tokens=int(max_tokens) if max_tokens is not None else None,
+        temperature=float(temperature),
+        top_p=float(top_p),
+        n=int(n),
+        stream=stream,
+        logprobs=int(logprobs) if logprobs else None,
+        echo=echo,
+        stop=stop if stop else None,
+        presence_penalty=float(presence_penalty) if presence_penalty is not None else None,
+        frequency_penalty=float(frequency_penalty) if frequency_penalty is not None else None,
+        best_of=int(best_of),
+        # Logit bias must be a dict if we passed it to openai api.
+        logit_bias=logit_bias if logit_bias else {},
+        user=user
+    )
+
+    if stream:
+        def generator():
+            for chunk in response:
+                if chunk.choices:
+                    yield getattr(chunk.choices[0], "text", "")
+
+        # We must return the generator object, not using yield directly here.
+        # Otherwise, the function itself will become a generator, despite whether stream is True or False.
+        return generator()
+    else:
+        # get first element because prompt is single.
+        return response.choices[0].text

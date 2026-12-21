@@ -1,0 +1,17 @@
+async def acomplete(
+    self,
+    prompt: str,
+    formatted: bool = False,
+    **kwargs: Any,
+) -> CompletionResponse:
+    """Get completion asynchronously."""
+    async with GigaChat(**self._gigachat_kwargs) as giga:
+        response = await giga.achat(
+            Chat(
+                model=self.model,
+                messages=[Messages(role="user", content=prompt)],
+            )
+        )
+    return CompletionResponse(
+        text=response.choices[0].message.content,
+    )

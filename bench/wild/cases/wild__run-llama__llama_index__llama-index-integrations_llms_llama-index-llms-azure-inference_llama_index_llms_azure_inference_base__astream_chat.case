@@ -1,0 +1,28 @@
+async def astream_chat(
+    self, messages: Sequence[ChatMessage], **kwargs: Any
+) -> ChatResponseAsyncGen:
+    messages = to_inference_message(messages)
+    all_kwargs = self._get_all_kwargs(**kwargs)
+
+    async def stream_gen() -> ChatResponseAsyncGen:
+        async with self._get_request_async_client() as async_client:
+            response = await async_client.complete(
+                messages=messages, stream=True, **all_kwargs
+            )
+
+            content = ""
+            role = MessageRole.ASSISTANT
+            async for chunk in response:
+                content_delta = (
+                    chunk.choices[0].delta.content if chunk.choices else None
+                )
+                if content_delta is None:
+                    continue
+                content += content_delta
+                yield ChatResponse(
+                    message=ChatMessage(role=role, content=content),
+                    delta=content_delta,
+                    raw=chunk,
+                )
+
+    return stream_gen()

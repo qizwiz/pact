@@ -1,0 +1,23 @@
+def reask_perplexity_json(
+    kwargs: dict[str, Any],
+    response: Any,
+    exception: Exception,
+):
+    """Handle reask for Perplexity JSON mode when validation fails."""
+    from instructor.v2.core.messages import dump_message
+
+    kwargs = kwargs.copy()
+    reask_msgs = []
+    if getattr(response, "choices", None):
+        reask_msgs.append(dump_message(response.choices[0].message))
+    reask_msgs.append(
+        {
+            "role": "user",
+            "content": (
+                "Correct your JSON ONLY RESPONSE, based on the following errors:\n"
+                f"{exception}"
+            ),
+        }
+    )
+    kwargs["messages"].extend(reask_msgs)
+    return kwargs

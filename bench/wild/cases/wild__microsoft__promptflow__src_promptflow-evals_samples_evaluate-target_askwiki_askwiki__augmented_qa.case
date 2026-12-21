@@ -1,0 +1,15 @@
+def augmented_qa(question, context):
+    system_message = system_message_template.render(contexts=context)
+
+    messages = [{"role": "system", "content": system_message}, {"role": "user", "content": question}]
+
+    with AzureOpenAI(
+        azure_endpoint=os.environ["AZURE_OPENAI_ENDPOINT"],
+        api_key=os.environ["AZURE_OPENAI_API_KEY"],
+        api_version=os.environ["AZURE_OPENAI_API_VERSION"],
+    ) as client:
+        response = client.chat.completions.create(
+            model=os.environ.get("AZURE_OPENAI_DEPLOYMENT"), messages=messages, temperature=0.7, max_tokens=800
+        )
+
+        return response.choices[0].message.content

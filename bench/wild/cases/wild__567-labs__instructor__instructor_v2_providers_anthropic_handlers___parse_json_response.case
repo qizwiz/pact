@@ -1,0 +1,47 @@
+def _parse_json_response(
+    self,
+    response: Any,
+    response_model: type[BaseModel],
+    validation_context: dict[str, Any] | None,
+    strict: bool | None,
+) -> BaseModel:
+    from instructor.v2.core.errors import ResponseParsingError
+
+    if hasattr(response, "choices"):
+        completion = response.choices[0]
+        if completion.finish_reason == "length":
+            raise IncompleteOutputException(last_completion=completion)
+        text = completion.message.content
+    else:
+        if not _is_anthropic_message(response):
+            raise ResponseParsingError(
+                "Response must be an Anthropic Message",
+                mode="JSON",
+                raw_response=response,
+            )
+        if response.stop_reason == "max_tokens":
+            raise IncompleteOutputException(last_completion=response)
+        text_blocks = [c for c in response.content if c.type == "text"]
+        if not text_blocks:
+            raise ResponseParsingError(
+                "No text content in response",
+                mode="MD_JSON",
+                raw_response=response,
+            )
+        last_block = text_blocks[-1]
+        text = last_block.text
+
+    extra_text = extract_json_from_codeblock(text)
+    if strict:
+        return response_model.model_validate_json(
+            extra_text,
+            context=validation_context,
+            strict=strict,
+        )
+
+    parsed = json.loads(extra_text, strict=False)
+    return response_model.model_validate(
+        parsed,
+        context=validation_context,
+        strict=strict,
+    )

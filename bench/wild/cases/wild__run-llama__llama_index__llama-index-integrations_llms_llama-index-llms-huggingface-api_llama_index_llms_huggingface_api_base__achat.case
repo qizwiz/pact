@@ -1,0 +1,28 @@
+async def achat(
+    self, messages: Sequence[ChatMessage], **kwargs: Any
+) -> ChatResponse:
+    if self.task == "conversational" or self.task is None:
+        model_kwargs = self._get_model_kwargs(**kwargs)
+
+        output: ChatCompletionOutput = await self._async_client.chat_completion(
+            messages=self._to_huggingface_messages(messages),
+            **model_kwargs,
+        )
+
+        content = output.choices[0].message.content or ""
+        tool_calls = output.choices[0].message.tool_calls or []
+        additional_kwargs = {"tool_calls": tool_calls} if tool_calls else {}
+
+        return ChatResponse(
+            message=ChatMessage(
+                role=MessageRole.ASSISTANT,
+                content=content,
+                additional_kwargs=additional_kwargs,
+            ),
+            raw=output,
+        )
+    else:
+        # try and use text generation
+        prompt = self.messages_to_prompt(messages)
+        completion = await self.acomplete(prompt, formatted=True, **kwargs)
+        return completion_response_to_chat_response(completion)

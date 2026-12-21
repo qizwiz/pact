@@ -1,0 +1,24 @@
+def get_openai_metrics_for_completion_api(self, inputs, output):
+    metrics = {}
+    try:
+        enc = self._get_encoding_for_completion_api(self._try_get_model(inputs, output))
+        metrics["prompt_tokens"] = 0
+        prompt = inputs.get("prompt")
+        if isinstance(prompt, str):
+            metrics["prompt_tokens"] = len(enc.encode(prompt))
+        elif isinstance(prompt, list):
+            for pro in prompt:
+                metrics["prompt_tokens"] += len(enc.encode(pro))
+        if isinstance(output, list):
+            if IS_LEGACY_OPENAI:
+                metrics["completion_tokens"] = len(output)
+            else:
+                metrics["completion_tokens"] = len(
+                    [chunk for chunk in output if chunk.choices and chunk.choices[0].text]
+                )
+        else:
+            metrics["completion_tokens"] = self._get_completion_tokens_for_completion_api(output, enc)
+        metrics["total_tokens"] = metrics["prompt_tokens"] + metrics["completion_tokens"]
+    except Exception as ex:
+        self._log_warning(f"Failed to calculate metrics due to exception: {ex}.")
+    return metrics

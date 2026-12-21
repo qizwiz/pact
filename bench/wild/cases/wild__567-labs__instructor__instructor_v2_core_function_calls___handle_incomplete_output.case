@@ -1,0 +1,11 @@
+def _handle_incomplete_output(completion: Any) -> None:
+    """Check if a completion was incomplete and raise appropriate exception."""
+    if (
+        hasattr(completion, "choices")
+        and completion.choices[0].finish_reason == "length"
+    ):
+        raise IncompleteOutputException(last_completion=completion)
+
+    # Handle Anthropic format
+    if hasattr(completion, "stop_reason") and completion.stop_reason == "max_tokens":
+        raise IncompleteOutputException(last_completion=completion)

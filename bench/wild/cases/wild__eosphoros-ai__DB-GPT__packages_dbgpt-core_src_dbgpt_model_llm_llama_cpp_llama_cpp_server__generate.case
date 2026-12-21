@@ -1,0 +1,51 @@
+def generate(
+    model: LlamaCppServer,
+    tokenizer: LlamaCppServer,
+    params: Dict,
+    device: str,
+    context_len: int,
+):
+    chat_model = params.get("chat_model", True)
+    if chat_model is None:
+        chat_model = True
+
+    think_start_token = params.get("think_start_token", _DEFAULT_THINK_START_TOKEN)
+    think_end_token = params.get("think_end_token", _DEFAULT_THINK_END_TOKEN)
+    is_reasoning_model = params.get("is_reasoning_model", False)
+
+    reasoning_patterns = [
+        {"start": think_start_token, "end": think_end_token},
+    ]
+    if chat_model:
+        req = _build_chat_completion_request(params, stream=False)
+        resp = model.chat_completion(req)
+        if not resp.choices or not resp.choices[0].message:
+            raise ValueError("Response can't be empty")
+        content = resp.choices[0].message.content
+        msg = parse_chat_message(
+            content,
+            extract_reasoning=is_reasoning_model,
+            reasoning_patterns=reasoning_patterns,
+        )
+        return ModelOutput.build(
+            msg.content,
+            msg.reasoning_content,
+            error_code=0,
+            finish_reason=_parse_finish_reason(resp.choices[0].finish_reason),
+            usage=resp.usage,
+        )
+    else:
+        req = _build_completion_request(params, stream=False)
+        resp = model.completion(req)
+        content = resp.content
+        usage = {
+            "completion_tokens": resp.tokens_predicted,
+            "prompt_tokens": resp.tokens_evaluated,
+            "total_tokens": resp.tokens_predicted + resp.tokens_evaluated,
+        }
+        return ModelOutput(
+            text=content,
+            error_code=0,
+            finish_reason=_parse_finish_reason(resp.stop_type),
+            usage=usage,
+        )

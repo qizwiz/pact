@@ -1,0 +1,14 @@
+def _extract_reask_message(response: Any) -> dict[str, Any]:
+    """Best-effort extraction of a message dict for Writer reask flows."""
+    if hasattr(response, "choices") and response.choices:
+        message = response.choices[0].message
+        try:
+            return dict(dump_message(message))
+        except Exception:
+            return {
+                "role": getattr(message, "role", "assistant"),
+                "content": getattr(message, "content", ""),
+            }
+    if hasattr(response, "text"):
+        return {"role": "assistant", "content": response.text}
+    return {"role": "assistant", "content": getattr(response, "content", str(response))}

@@ -1,0 +1,24 @@
+def _chat(self, messages: Sequence[ChatMessage], **kwargs: Any) -> ChatResponse:
+    if not self._is_chat_model():
+        raise ValueError("This model is not a chat model.")
+
+    message_dicts = to_openai_message_dicts(messages)
+    all_kwargs = self._get_all_kwargs(**kwargs)
+    response = completion_with_retry(
+        is_chat_model=self._is_chat_model(),
+        max_retries=self.max_retries,
+        messages=message_dicts,
+        stream=False,
+        **all_kwargs,
+    )
+    if is_openai_v1():
+        message_dict = response.choices[0].message
+    else:
+        message_dict = response["choices"][0]["message"]
+    message = from_openai_message_dict(message_dict)
+
+    return ChatResponse(
+        message=message,
+        raw=response,
+        additional_kwargs=self._get_response_token_counts(response),
+    )

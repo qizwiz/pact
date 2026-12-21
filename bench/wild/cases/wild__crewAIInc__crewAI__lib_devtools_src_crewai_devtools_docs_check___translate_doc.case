@@ -1,0 +1,34 @@
+def _translate_doc(
+    content: str,
+    lang: DocLang,
+    client: OpenAI,
+) -> str:
+    """Translate an English doc to another language.
+
+    Args:
+        content: English MDX content.
+        lang: Target language code.
+        client: OpenAI client.
+
+    Returns:
+        Translated MDX content.
+    """
+    language_name = _LANGUAGE_NAMES[lang]
+    prompt = _TRANSLATE_DOC_PROMPT.format(
+        language=language_name,
+        lang_code=lang,
+        content=content,
+    )
+
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "system",
+                "content": f"You are a professional translator. Translate technical documentation into {language_name}. Output only the translated MDX.",
+            },
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.3,
+    )
+    return response.choices[0].message.content or ""

@@ -1,0 +1,46 @@
+def stream_chat(
+    self, messages: Sequence[ChatMessage], **kwargs: Any
+) -> ChatResponseGen:
+    if self.task == "conversational" or self.task is None:
+        model_kwargs = self._get_model_kwargs(**kwargs)
+
+        def gen() -> ChatResponseGen:
+            response = ""
+            tool_call_strs = []
+            cur_index = -1
+            for chunk in self._sync_client.chat_completion(
+                messages=self._to_huggingface_messages(messages),
+                stream=True,
+                **model_kwargs,
+            ):
+                chunk: ChatCompletionStreamOutput = chunk
+
+                delta = chunk.choices[0].delta.content or ""
+                response += delta
+                tool_call_delta = chunk.choices[0].delta.tool_calls
+                if tool_call_delta:
+                    if tool_call_delta.index != cur_index:
+                        cur_index = tool_call_delta.index
+                        tool_call_strs.append(tool_call_delta.function.arguments)
+                    else:
+                        tool_call_strs[cur_index] += (
+                            tool_call_delta.function.arguments
+                        )
+
+                tool_calls = self._parse_streaming_tool_calls(tool_call_strs)
+                additional_kwargs = {"tool_calls": tool_calls} if tool_calls else {}
+                yield ChatResponse(
+                    message=ChatMessage(
+                        role=MessageRole.ASSISTANT,
+                        content=response,
+                        additional_kwargs=additional_kwargs,
+                    ),
+                    delta=delta,
+                    raw=chunk,
+                )
+
+        return gen()
+    else:
+        prompt = self.messages_to_prompt(messages)
+        completion_stream = self.stream_complete(prompt, formatted=True, **kwargs)
+        return stream_completion_response_to_chat_response(completion_stream)

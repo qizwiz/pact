@@ -1,0 +1,16 @@
+def chat(self, messages: Sequence[ChatMessage], **kwargs: Any) -> ChatResponse:
+    all_kwargs = self._get_all_kwargs(**kwargs)
+
+    response = self._client.serverless.chat.complete(
+        stream=False,
+        **get_chat_request(messages),
+        **all_kwargs,
+    )
+    return ChatResponse(
+        message=ChatMessage(
+            role=MessageRole.ASSISTANT,
+            content=_text_or_none(response.choices[0].message.content),
+        ),
+        raw=_dump(response),
+        additional_kwargs={"usage": _dump(response.usage)},
+    )

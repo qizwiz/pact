@@ -1,0 +1,20 @@
+def _run_flow_chat(
+    loop: asyncio.BaseEventLoop,
+    client: Client,
+    interactive: bool,
+    json_data: Dict[str, Any],
+):
+    async def _call(_call_body: Dict[str, Any]):
+        res = await client.chat(**_call_body)
+        if res.choices:
+            text = res.choices[0].message.content
+            if res.choices[0].message.reasoning_content:
+                reasoning_content = res.choices[0].message.reasoning_content
+                # For each line, add '>' at the beginning
+                reasoning_content = "\n".join(
+                    [f"> {line}" for line in reasoning_content.split("\n")]
+                )
+                text = reasoning_content + "\n\n" + text
+            return text
+
+    loop.run_until_complete(_chat(_call, interactive, json_data))

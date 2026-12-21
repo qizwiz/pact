@@ -1,0 +1,18 @@
+def _run(self, query: str) -> str | None:
+    # The Minds API is OpenAI compatible and therefore, the OpenAI client can be used.
+    openai_client = OpenAI(
+        base_url=AIMindToolConstants.MINDS_API_BASE_URL, api_key=self.api_key
+    )
+
+    if self.mind_name is None:
+        raise ValueError("Mind name is not set.")
+
+    completion = openai_client.chat.completions.create(
+        model=self.mind_name,
+        messages=[{"role": "user", "content": query}],
+        stream=False,
+    )
+    if not isinstance(completion, ChatCompletion):
+        raise ValueError("Invalid response from AI-Mind")
+
+    return completion.choices[0].message.content

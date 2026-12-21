@@ -1,0 +1,22 @@
+def chat(
+    self,
+    messages: Sequence[ChatMessage],
+    **kwargs: Any,
+) -> ChatResponse:
+    """Get chat."""
+    with GigaChat(**self._gigachat_kwargs) as giga:
+        response = giga.chat(
+            Chat(
+                model=self.model,
+                messages=[
+                    Messages(role=message.role, content=message.content)
+                    for message in messages
+                ],
+            )
+        )
+    return ChatResponse(
+        message=ChatMessage(
+            content=response.choices[0].message.content,
+            role="assistant",
+        ),
+    )

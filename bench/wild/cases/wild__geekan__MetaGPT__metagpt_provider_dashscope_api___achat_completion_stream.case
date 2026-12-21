@@ -1,0 +1,14 @@
+async def _achat_completion_stream(self, messages: list[dict], timeout: int = USE_CONFIG_TIMEOUT) -> str:
+    resp = await self.aclient.acall(**self._const_kwargs(messages, stream=True))
+    collected_content = []
+    usage = {}
+    async for chunk in resp:
+        self._check_response(chunk)
+        content = chunk.output.choices[0]["message"]["content"]
+        usage = dict(chunk.usage)  # each chunk has usage
+        log_llm_stream(content)
+        collected_content.append(content)
+    log_llm_stream("\n")
+    self._update_costs(usage)
+    full_content = "".join(collected_content)
+    return full_content
