@@ -228,6 +228,43 @@ def scanner_sources(checks) -> str:
     return "\n\n".join(out)
 
 
+ARCHIVE_PART = """
+
+### Approaches that passed on earlier nights (bench/archive)
+
+Each of these passed every gate. Build on one, or try a different idea: a
+candidate that changes the same functions in the same way adds nothing new.
+
+{entries}
+"""
+
+
+def archive_part(limit: int = 3, chars: int = 1500) -> str:
+    """The latest passing candidates, so the next night can build on them or diverge."""
+    rows = []
+    for f in sorted((HERE / "archive").glob("*.json"), reverse=True):
+        try:
+            for r in json.loads(f.read_text()):
+                rows.append((f.stem, r))
+        except ValueError:
+            continue
+        if len(rows) >= limit:
+            break
+    if not rows:
+        return ""
+    entries = []
+    for night, r in rows[:limit]:
+        text = ""
+        if r.get("response") and (REPO / r["response"]).exists():
+            text = (REPO / r["response"]).read_text()[:chars]
+        entries.append(
+            f"#### {night} {r['cand']}: changed {', '.join(r.get('changed', [])[:8])}; "
+            f"grown {r.get('grown')}, wild {r.get('wild')}, self {r.get('self')}\n"
+            f"```\n{text}\n```"
+        )
+    return ARCHIVE_PART.format(entries="\n\n".join(entries))
+
+
 def main(argv=None):
     a = argv or sys.argv[1:]
     out = Path(a[0])
@@ -286,6 +323,7 @@ def main(argv=None):
                 listing=listing,
             )
             + self_part
+            + archive_part()
         )
         d = out / f"cand_{i}"
         d.mkdir(parents=True, exist_ok=True)

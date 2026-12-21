@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import importlib
 import json
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 SCANNERS = {
@@ -29,14 +31,19 @@ def right(tree: Path, bench: Path) -> list[str]:
     sys.path.insert(0, str(tree.parent))
     fm = importlib.import_module(tree.name + ".failure_mode")
     ok = []
-    for c in json.loads((bench / "manifest.json").read_text()):
+    # Each case is scored under a neutral name (c<i>.case), so a check can't
+    # recognise a case by its file name.
+    neutral = Path(tempfile.mkdtemp())
+    for i, c in enumerate(json.loads((bench / "manifest.json").read_text())):
         scan = getattr(fm, SCANNERS.get(c["check"], ""), None)
         if scan is None:
             continue
+        copy = neutral / f"c{i}.case"
         try:
+            shutil.copy(bench / "cases" / c["case"], copy)
             found = [
                 e
-                for e in scan(str((bench / "cases" / c["case"]).resolve()))
+                for e in scan(str(copy))
                 if getattr(e, "mode_name", c["check"]) == c["check"]
             ]
         except Exception:

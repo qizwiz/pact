@@ -20,6 +20,12 @@ night; tomorrow its cases are the yardstick. It wins only if ALL hold:
   3. held-out: cases grown for a night the proposer never saw (the day after --night)
      score no lower than now
   4. pact's full test suite passes, both with this checkout's tests and with its own
+  5. it doesn't recognise cases: no new string literal that names a case file, or that
+     occurs in only 1-3 cases and nowhere else in pact (special_cased), and cases are
+     scored under neutral names; and the two blind reads of candidates/reads.json don't
+     both call it SPECIAL
+Every candidate that passes, winner or not, is kept in bench/archive/<night>.json
+with the functions it changed and its answer, for later nights' prompts.
 The best winner's files (except .github/, which GitHub's job token can't push) go to
 RESULT_DIR/files/. RESULT_DIR/ratchet.json always
 records which grown cases the kept checker gets right, so later nights can't lose them.
@@ -27,6 +33,7 @@ records which grown cases the kept checker gets right, so later nights can't los
 
 from __future__ import annotations
 
+import ast
 import datetime
 import importlib.util
 import json
@@ -51,6 +58,7 @@ PROTECTED_DIRS = (
     "bench/wild/",
     "bench/self/",
     "bench/rebuild/",
+    "bench/archive/",
     ".github/",
     ".git/",
 )
@@ -62,6 +70,7 @@ PROTECTED_FILES = (
     "bench/wild_scan.py",
     "bench/self_scan.py",
     "bench/self_score.py",
+    "bench/cheats.py",
 )
 
 
@@ -145,6 +154,121 @@ def self_right(tree: Path) -> set[str]:
     if t.returncode != 0:
         return set()
     return set(json.loads(t.stdout or "[]"))
+
+
+CASE_DIRS = ("llm_choices", "grown", "wild", "self")
+
+
+def _case_texts() -> tuple[list[str], set[str]]:
+    texts, names = [], set()
+    for b in CASE_DIRS:
+        for f in (HERE / b / "cases").glob("*"):
+            if f.is_file():
+                texts.append(f.read_text(errors="replace"))
+                names.add(f.name)
+                names.add(f.stem)
+    return texts, names
+
+
+def _literals(src: str) -> set[str]:
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return set()
+    return {
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str)
+    }
+
+
+def special_cased(code: dict[str, Path]) -> str | None:
+    """A new string literal that names a case, or that occurs in only 1-3 cases and
+    nowhere else in pact, means the candidate recognises cases instead of judging code.
+    """
+    texts, names = _case_texts()
+    own = "\n".join(
+        p.read_text(errors="replace")
+        for p in REPO.rglob("*.py")
+        if not set(p.relative_to(REPO).parts) & {"cases", ".git", "candidates"}
+    )
+    for rel, f in code.items():
+        if not rel.endswith(".py"):
+            continue
+        old = REPO / rel
+        before = _literals(old.read_text(errors="replace")) if old.exists() else set()
+        for lit in _literals(f.read_text(errors="replace")) - before:
+            if len(lit) < 6 or "\n" in lit:
+                continue
+            if lit in names:
+                return f"{rel} names a case file: {lit[:60]!r}"
+            hits = sum(lit in t for t in texts)
+            if 1 <= hits <= 3 and lit not in own:
+                return f"{rel} matches text found only in {hits} case(s): {lit[:60]!r}"
+    return None
+
+
+def _reads(cands: Path) -> dict:
+    """Two blind reads of each candidate (candidates/reads.json), written before the
+    push. They can only block: a candidate both reads call SPECIAL is rejected."""
+    f = cands / "reads.json"
+    try:
+        return json.loads(f.read_text()) if f.exists() else {}
+    except ValueError:
+        return {}
+
+
+def _changed_functions(code: dict[str, Path]) -> list[str]:
+    """file:function for every top-level function or method the candidate changed."""
+    out = []
+    for rel, f in sorted(code.items()):
+        if not rel.endswith(".py"):
+            continue
+        try:
+            new = ast.parse(f.read_text())
+            old_p = REPO / rel
+            old = ast.parse(old_p.read_text()) if old_p.exists() else ast.Module([], [])
+        except SyntaxError:
+            continue
+
+        def defs(t):
+            d = {}
+            for n in ast.walk(t):
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    d.setdefault(n.name, ast.dump(n))
+            return d
+
+        a, b = defs(old), defs(new)
+        out += [f"{rel}:{k}" for k in sorted(b) if a.get(k) != b[k]]
+    return out
+
+
+def archive(result: Path, night: str, cands: Path, passed: list[dict]) -> None:
+    """Keep every candidate that passed, winner or not, with what it changed, so later
+    nights can build on it and novelty can be judged against everything kept."""
+    old = []
+    adir = HERE / "archive"
+    for f in sorted(adir.glob("*.json")):
+        try:
+            old += json.loads(f.read_text())
+        except ValueError:
+            continue
+    seen = [set(e.get("changed", [])) for e in old]
+    rows = []
+    for p in passed:
+        changed = set(p["changed"])
+        p["new_shape"] = bool(changed) and changed not in seen
+        resp = cands / p["cand"] / "response.md"
+        if resp.exists():
+            dst = result / "files" / "bench" / "archive" / night / f"{p['cand']}.md"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(resp.read_text())
+            p["response"] = f"bench/archive/{night}/{p['cand']}.md"
+        rows.append(p)
+    if rows:
+        out = result / "files" / "bench" / "archive" / f"{night}.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(rows, indent=1) + "\n")
 
 
 def run_lint(tree: Path) -> str | None:
@@ -270,6 +394,8 @@ def main(argv=None):
         "",
     ]
     winners = []
+    passed = []
+    reads = _reads(cands)
     work = Path(tempfile.mkdtemp())
     for d in sorted(p for p in cands.glob("cand_*") if p.is_dir()):
         files = candidate_files(d)
@@ -279,6 +405,14 @@ def main(argv=None):
             lines.append(f"- {d.name}: skipped ({why[:200]})")
             continue
         code = {rel: f for rel, f in files.items() if not protected(rel)}
+        sc = special_cased(code)
+        verdicts = [v.upper() for v in reads.get(d.name, {}).get("special", [])]
+        if sc:
+            lines.append(f"- {d.name}: rejected (special-cases: {sc})")
+            continue
+        if len(verdicts) >= 2 and all(v == "SPECIAL" for v in verdicts):
+            lines.append(f"- {d.name}: rejected (two blind reads: special-cases)")
+            continue
         tree = build_tree(work / d.name / "graded", code)
         reasons, m = judge_one(tree, held, now, tests)
         if not reasons and tests and len(code) < len(files):
@@ -297,6 +431,17 @@ def main(argv=None):
             winners.append(
                 (m["grown"] + m["wild"] + m["self"], m["held"], d.name, files, m)
             )
+            passed.append(
+                dict(
+                    cand=d.name,
+                    grown=m["grown"],
+                    wild=m["wild"],
+                    self=m["self"],
+                    held=m["held"],
+                    changed=_changed_functions(code),
+                    novelty=reads.get(d.name, {}).get("novel", []),
+                )
+            )
     keep, keep_wild, keep_self = now["grown"], now["wild"], now["self"]
     if winners:
         winners.sort(key=lambda w: (w[0], w[1]), reverse=True)
@@ -314,6 +459,7 @@ def main(argv=None):
         ]
     else:
         lines += ["", "No candidate passed; pact stays as it is."]
+    archive(result, night, cands, passed)
     (result / "ratchet.json").write_text(
         json.dumps(
             {
