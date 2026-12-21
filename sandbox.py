@@ -1,8 +1,10 @@
 """Run code that isn't ours in a throwaway E2B sandbox, never on this machine.
 
-Used for the failing tests repro.py writes: each runs in a fresh E2B micro-VM with
-its internet access switched off after pytest is installed, and the sandbox is
-killed in a finally block. Needs E2B_API_KEY (from the environment or a gitignored
+Used for the failing tests repro.py writes: each runs in a fresh E2B micro-VM made
+from the pact-sandbox template (pytest and pact preinstalled, see e2b_template.py),
+with its internet access switched off, and the sandbox is killed in a finally block.
+If the template can't be used, it falls back to E2B's base image and installs pytest
+before cutting the internet. Needs E2B_API_KEY (from the environment or a gitignored
 .env) and the `sandbox` extra: pip install "pact[sandbox]".
 """
 
@@ -17,6 +19,10 @@ class RunResult:
     exit_code: int
     stdout: str
     stderr: str
+    template: str = ""
+
+
+TEMPLATE = os.environ.get("PACT_E2B_TEMPLATE", "pact-sandbox")
 
 
 def _sandbox_cls():
@@ -38,9 +44,15 @@ def _sandbox_cls():
 def run_pytest(test_source: str, timeout: int = 300) -> RunResult:
     """Run one pytest file in a fresh sandbox with no internet; kill it afterwards."""
     Sandbox = _sandbox_cls()
-    box = Sandbox.create(timeout=timeout)
+    used = TEMPLATE
     try:
-        box.commands.run("pip install -q pytest", timeout=180)
+        box = Sandbox.create(template=TEMPLATE, timeout=timeout)
+    except Exception:  # template missing or not built yet: use the base image
+        used = "base"
+        box = Sandbox.create(timeout=timeout)
+    try:
+        if used == "base":
+            box.commands.run("pip install -q pytest", timeout=180)
         box.update_network({"allow_internet_access": False})
         box.files.write("/home/user/test_finding.py", test_source)
         try:
@@ -49,12 +61,13 @@ def run_pytest(test_source: str, timeout: int = 300) -> RunResult:
                 "test_finding.py",
                 timeout=timeout,
             )
-            return RunResult(r.exit_code, r.stdout, r.stderr)
+            return RunResult(r.exit_code, r.stdout, r.stderr, used)
         except Exception as e:  # the SDK raises on a non-zero exit
             return RunResult(
                 getattr(e, "exit_code", 1),
                 getattr(e, "stdout", "") or "",
                 getattr(e, "stderr", "") or str(e),
+                used,
             )
     finally:
         box.kill()

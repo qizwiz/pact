@@ -1,0 +1,37 @@
+name: E2B template
+
+# Builds the pact-sandbox E2B template (pytest and pact preinstalled) with the
+# E2B_API_KEY repository secret, then makes a sandbox from it and runs one passing
+# and one failing test. Runs by hand, and when the template or pact's packaging
+# changes on main.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - e2b_template.py
+      - pyproject.toml
+      - .github/workflows/e2b-template.yml
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pact
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "e2b>=2.3" python-dotenv
+      - name: Build the template
+        env:
+          E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+        run: python pact/e2b_template.py build
+      - name: Run a passing and a failing test in it
+        env:
+          E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+        run: python pact/e2b_template.py smoke
