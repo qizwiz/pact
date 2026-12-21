@@ -8,8 +8,8 @@ cases included. It is graded twice:
   - against THIS checkout's yardstick (tests, bench data, scorer): its other files are
     laid over a copy of this checkout and its versions of the yardstick are ignored;
   - against its OWN yardstick: all its files laid over a copy, and the test suite run.
-So a candidate can add or fix cases, but can't relabel a case and win by it the same
-night; tomorrow its cases are the yardstick. It wins only if ALL hold:
+So a candidate can add cases, but it can't relabel or edit an existing case, or
+change the judge, either tonight or by landing it for tomorrow. It wins only if ALL hold:
   1. bench/llm_choices: passes bench_gate.gate (non-vacuous, no seed lost, score not lower)
   2. bench/grown, bench/wild and bench/self: every case in the ratchet
      (bench/grown/ratchet.json) stays right, and strictly more cases are right across
@@ -26,8 +26,10 @@ night; tomorrow its cases are the yardstick. It wins only if ALL hold:
      both call it SPECIAL
 Every candidate that passes, winner or not, is kept in bench/archive/<night>.json
 with the functions it changed and its answer, for later nights' prompts.
-The best winner's files (except .github/, which GitHub's job token can't push) go to
-RESULT_DIR/files/. RESULT_DIR/ratchet.json always
+The best winner's files go to RESULT_DIR/files/, except the judge's own files
+(PROTECTED_FILES, bench/rebuild/, bench/archive/, .github/) and every case and label
+already in a bench: a winner may add new cases, never change or remove existing ones
+(landable). Its tests and code land as written. RESULT_DIR/ratchet.json always
 records which grown cases the kept checker gets right, so later nights can't lose them.
 """
 
@@ -271,6 +273,72 @@ def archive(result: Path, night: str, cands: Path, passed: list[dict]) -> None:
         out.write_text(json.dumps(rows, indent=1) + "\n")
 
 
+# What a winner may not land (Jon, Dec 21: "Bar the judge and labels"): the judge's
+# own files, and every case and label already in a bench. Code, tests and NEW cases
+# still land.
+REFEREE_DIRS = ("bench/rebuild/", "bench/archive/", ".github/", ".git/")
+BENCHES = ("llm_choices", "grown", "wild", "self")
+
+
+def landable(files: dict[str, Path]) -> tuple[dict[str, Path], dict, list[str]]:
+    """Split a winner's files into what lands, new cases per bench, and what's kept out."""
+    land, kept_out = {}, []
+    new: dict[str, list] = {}
+    for b in BENCHES:
+        mf = files.get(f"bench/{b}/manifest.json")
+        if mf is None:
+            continue
+        cur = HERE / b / "manifest.json"
+        have = (
+            {r["case"] for r in json.loads(cur.read_text())} if cur.exists() else set()
+        )
+        try:
+            rows = json.loads(mf.read_text())
+        except ValueError:
+            continue
+        for r in rows if isinstance(rows, list) else []:
+            name = r.get("case", "") if isinstance(r, dict) else ""
+            src = files.get(f"bench/{b}/cases/{name}")
+            if (
+                name
+                and name not in have
+                and "/" not in name
+                and src is not None
+                and not (HERE / b / "cases" / name).exists()
+            ):
+                new.setdefault(b, []).append((r, src))
+    for rel, f in files.items():
+        if rel in PROTECTED_FILES or rel.startswith(REFEREE_DIRS):
+            kept_out.append(rel)
+        elif rel.startswith("bench/") and rel.split("/")[1] in BENCHES:
+            b = rel.split("/")[1]
+            name = rel.split("/")[-1]
+            if not any(r.get("case") == name for r, _ in new.get(b, [])):
+                if not rel.endswith("/manifest.json") or b not in new:
+                    kept_out.append(rel)
+        else:
+            land[rel] = f
+    return land, new, kept_out
+
+
+def write_new_cases(result: Path, new: dict) -> int:
+    """Each bench with new cases lands whole: tonight's bench plus the new cases, with
+    every existing entry left exactly as it was."""
+    added = 0
+    for b, items in new.items():
+        dst = result / "files" / "bench" / b
+        if dst.exists():
+            shutil.rmtree(dst)
+        shutil.copytree(HERE / b, dst)
+        man = json.loads((dst / "manifest.json").read_text())
+        for r, src in items:
+            shutil.copy(src, dst / "cases" / r["case"])
+            man.append(r)
+            added += 1
+        (dst / "manifest.json").write_text(json.dumps(man, indent=1) + "\n")
+    return added
+
+
 def run_lint(tree: Path) -> str | None:
     """The same lint CI runs on main (ruff, black), so a landed change keeps CI green."""
     for cmd in (["ruff", "check", "."], ["black", "--check", "-q", "."]):
@@ -447,10 +515,19 @@ def main(argv=None):
         winners.sort(key=lambda w: (w[0], w[1]), reverse=True)
         _, _, name, files, m = winners[0]
         keep, keep_wild, keep_self = m["right"], m["wild_right"], m["self_right"]
-        for rel, f in files.items():
+        land, new, kept_out = landable(files)
+        for rel, f in land.items():
             dst = result / "files" / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(f, dst)
+        added = write_new_cases(result, new)
+        if kept_out:
+            lines.append(
+                f"Kept out of main (the judge and existing cases are fixed): "
+                f"{sorted(kept_out)[:8]}"
+            )
+        if added:
+            lines.append(f"New cases added: {added}")
         lines += [
             "",
             f"Kept {name}: grown right {len(now['grown'])} -> {m['grown']}, "

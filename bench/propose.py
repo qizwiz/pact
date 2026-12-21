@@ -111,9 +111,11 @@ Rules for your answer:
   one fenced block. Files you don't mention stay as they are.
 - Keep flow_guard.py's check_source, unsafe_reads, check_file and atom_fn working with
   the same signatures: the rest of pact and the judge call them.
-- You may also add or change tests and bench cases. But tonight you are graded with
-  the repo's CURRENT tests, cases and scorer (test_*.py, conftest.py, bench_gate.py,
-  bench/), and then your own versions must pass too. Edits there count from tomorrow.
+- You may also add or change tests, and add NEW bench cases (a new case file plus a
+  new manifest entry). You are graded with the repo's CURRENT tests, cases and
+  scorer, and then your own tests must pass too. Existing cases and labels, and the
+  judge's own files (bench/judge.py, bench_gate.py, conftest.py, bench/*_score.py,
+  bench/grow.py, ...), never change: edits to them are dropped.
 - Generalize. Do not match on function names, variable names, file names or anything
   specific to these cases: the judge also scores cases you have not seen, and the
   existing 360-case bench must stay perfect, including every BUG case.

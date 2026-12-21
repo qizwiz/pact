@@ -122,9 +122,10 @@ jobs:
       - name: Package what lands
         run: |
           mkdir -p result/files/bench
-          cp -r bench/grown result/files/bench/grown
-          cp -r bench/wild result/files/bench/wild
-          cp -r bench/self result/files/bench/self
+          # a bench the judge already wrote (tonight's plus a winner's new cases) stays
+          for b in grown wild self; do
+            [ -d "result/files/bench/$b" ] || cp -r "bench/$b" "result/files/bench/$b"
+          done
           cp result/ratchet.json result/files/bench/grown/ratchet.json
       - uses: actions/upload-artifact@v4
         with:

@@ -110,3 +110,47 @@ def test_self_score_hides_case_names(tmp_path):
         sys.modules.pop("fakepact.failure_mode", None)
     seen = log.read_text()
     assert "secret_name" not in seen and seen.strip().endswith("c0.case")
+
+
+def test_winner_cannot_land_the_judge_or_change_existing_cases(tmp_path):
+    man = json.loads((HERE / "bench/self/manifest.json").read_text())
+    old = man[0]["case"]
+    relabelled = [dict(r) for r in man]
+    relabelled[0]["label"] = "FLAG" if relabelled[0]["label"] == "QUIET" else "QUIET"
+    relabelled.append(
+        {"case": "zz_new.case", "check": "bare_except", "label": "QUIET", "reason": "x"}
+    )
+
+    def w(rel, text):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+        return p
+
+    files = {
+        "bench/judge.py": w("bench/judge.py", "def judge_one(*a): return [], {}\n"),
+        "conftest.py": w("conftest.py", "\n"),
+        "bench/self/manifest.json": w(
+            "bench/self/manifest.json", json.dumps(relabelled)
+        ),
+        f"bench/self/cases/{old}": w(f"bench/self/cases/{old}", "x = 1\n"),
+        "bench/self/cases/zz_new.case": w("bench/self/cases/zz_new.case", "y = 2\n"),
+        "flow_guard.py": w("flow_guard.py", "# code\n"),
+        "test_new_thing.py": w("test_new_thing.py", "def test_x():\n    pass\n"),
+    }
+    land, new, kept_out = judge.landable(files)
+    assert set(land) == {"flow_guard.py", "test_new_thing.py"}
+    assert {
+        "bench/judge.py",
+        "conftest.py",
+        f"bench/self/cases/{old}",
+    } <= set(kept_out)
+    assert [r["case"] for r, _ in new["self"]] == ["zz_new.case"]
+
+    result = tmp_path / "result"
+    assert judge.write_new_cases(result, new) == 1
+    out = json.loads((result / "files/bench/self/manifest.json").read_text())
+    assert out[:-1] == man and out[-1]["case"] == "zz_new.case"
+    assert (result / f"files/bench/self/cases/{old}").read_text() == (
+        HERE / f"bench/self/cases/{old}"
+    ).read_text()
