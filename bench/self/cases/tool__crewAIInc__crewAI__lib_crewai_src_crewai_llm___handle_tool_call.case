@@ -1,0 +1,85 @@
+def _handle_tool_call(
+    self,
+    tool_calls: list[Any],
+    available_functions: dict[str, Any] | None = None,
+    from_task: Task | None = None,
+    from_agent: BaseAgent | None = None,
+) -> Any:
+    """Handle a tool call from the LLM.
+
+    Args:
+        tool_calls: List of tool calls from the LLM
+        available_functions: Dict of available functions
+        from_task: Optional Task that invoked the LLM
+        from_agent: Optional Agent that invoked the LLM
+
+    Returns:
+        The result of the tool call, or None if no tool call was made
+    """
+    if not tool_calls or not available_functions:
+        return None
+
+    tool_call = tool_calls[0]
+    function_name = sanitize_tool_name(tool_call.function.name)
+    function_args = {}
+
+    if function_name in available_functions:
+        try:
+            function_args = json.loads(tool_call.function.arguments)
+            fn = available_functions[function_name]
+
+            started_at = datetime.now()
+            crewai_event_bus.emit(
+                self,
+                event=ToolUsageStartedEvent(
+                    tool_name=function_name,
+                    tool_args=function_args,
+                    from_agent=from_agent,
+                    from_task=from_task,
+                ),
+            )
+
+            result = fn(**function_args)
+            crewai_event_bus.emit(
+                self,
+                event=ToolUsageFinishedEvent(
+                    output=result,
+                    tool_name=function_name,
+                    tool_args=function_args,
+                    started_at=started_at,
+                    finished_at=datetime.now(),
+                    from_task=from_task,
+                    from_agent=from_agent,
+                ),
+            )
+
+            self._handle_emit_call_events(
+                response=result,
+                call_type=LLMCallType.TOOL_CALL,
+                from_task=from_task,
+                from_agent=from_agent,
+            )
+            return result
+        except Exception as e:
+            fn = available_functions.get(function_name, lambda: None)
+            logging.error(f"Error executing function '{function_name}': {e}")
+            crewai_event_bus.emit(
+                self,
+                event=LLMCallFailedEvent(
+                    error=f"Tool execution error: {e!s}",
+                    from_task=from_task,
+                    from_agent=from_agent,
+                    call_id=get_current_call_id(),
+                ),
+            )
+            crewai_event_bus.emit(
+                self,
+                event=ToolUsageErrorEvent(
+                    tool_name=function_name,
+                    tool_args=function_args,
+                    error=f"Tool execution error: {e!s}",
+                    from_task=from_task,
+                    from_agent=from_agent,
+                ),
+            )
+    return None

@@ -1,0 +1,130 @@
+def with_structured_output(
+    self,
+    schema: dict | type[BaseModel] | None = None,
+    *,
+    method: Literal[
+        "function_calling", "json_mode", "json_schema"
+    ] = "function_calling",
+    include_raw: bool = False,
+    **kwargs: Any,
+) -> Runnable[LanguageModelInput, dict | BaseModel]:
+    """Model wrapper that returns outputs formatted to match the given schema.
+
+    Args:
+        schema: The output schema. Can be passed in as:
+
+            - An OpenAI function/tool schema,
+            - A JSON Schema,
+            - A `TypedDict` class
+
+            Pydantic class is currently supported.
+
+        method: The method for steering model generation, one of:
+
+            - `'function_calling'`: uses tool-calling features.
+            - `'json_schema'`: uses dedicated structured output features.
+            - `'json_mode'`: uses JSON mode.
+
+        include_raw:
+            If `False` then only the parsed structured output is returned.
+
+            If an error occurs during model output parsing it will be raised.
+
+            If `True` then both the raw model response (a `BaseMessage`) and the
+            parsed model response will be returned.
+
+            If an error occurs during output parsing it will be caught and returned
+            as well.
+
+            The final output is always a `dict` with keys `'raw'`, `'parsed'`, and
+            `'parsing_error'`.
+
+        kwargs:
+            Additional parameters to pass to the underlying LLM's
+            `langchain_core.language_models.chat.BaseChatModel.bind`
+            method, such as `response_format` or `ls_structured_output_format`.
+
+    Returns:
+        A `Runnable` that takes same inputs as a
+            `langchain_core.language_models.chat.BaseChatModel`. If `include_raw` is
+            `False` and `schema` is a Pydantic class, `Runnable` outputs an instance
+            of `schema` (i.e., a Pydantic object). Otherwise, if `include_raw` is
+            `False` then `Runnable` outputs a `dict`.
+
+            If `include_raw` is `True`, then `Runnable` outputs a `dict` with keys:
+
+            - `'raw'`: `BaseMessage`
+            - `'parsed'`: `None` if there was a parsing error, otherwise the type
+                depends on the `schema` as described above.
+            - `'parsing_error'`: `BaseException | None`
+    """
+    _ = kwargs.pop("strict", None)
+    if kwargs:
+        msg = f"Received unsupported arguments {kwargs}"
+        raise ValueError(msg)
+    is_pydantic_schema = isinstance(schema, type) and is_basemodel_subclass(schema)
+    if method == "function_calling":
+        if schema is None:
+            msg = (
+                "schema must be specified when method is 'function_calling'. "
+                "Received None."
+            )
+            raise ValueError(msg)
+        formatted_tool = convert_to_openai_tool(schema)
+        tool_name = formatted_tool["function"]["name"]
+        llm = self.bind_tools(
+            [schema],
+            tool_choice=tool_name,
+            ls_structured_output_format={
+                "kwargs": {"method": "function_calling"},
+                "schema": formatted_tool,
+            },
+        )
+        if is_pydantic_schema:
+            msg = "Pydantic schema is not supported for function calling"
+            raise NotImplementedError(msg)
+        output_parser: JsonOutputKeyToolsParser | JsonOutputParser = (
+            JsonOutputKeyToolsParser(key_name=tool_name, first_tool_only=True)
+        )
+    elif method == "json_schema":
+        if schema is None:
+            msg = (
+                "schema must be specified when method is 'json_schema'. "
+                "Received None."
+            )
+            raise ValueError(msg)
+        formatted_schema = convert_to_json_schema(schema)
+        llm = self.bind(
+            response_format={"type": "json_object", "schema": formatted_schema},
+            ls_structured_output_format={
+                "kwargs": {"method": "json_schema"},
+                "schema": schema,
+            },
+        )
+        output_parser = JsonOutputParser()  # type: ignore[arg-type]
+    elif method == "json_mode":
+        llm = self.bind(
+            response_format={"type": "json_object"},
+            ls_structured_output_format={
+                "kwargs": {"method": "json_mode"},
+                "schema": schema,
+            },
+        )
+        output_parser = JsonOutputParser()  # type: ignore[arg-type]
+    else:
+        msg = (
+            f"Unrecognized method argument. Expected one of 'function_calling' or "
+            f"'json_mode'. Received: '{method}'"
+        )
+        raise ValueError(msg)
+
+    if include_raw:
+        parser_assign = RunnablePassthrough.assign(
+            parsed=itemgetter("raw") | output_parser, parsing_error=lambda _: None
+        )
+        parser_none = RunnablePassthrough.assign(parsed=lambda _: None)
+        parser_with_fallback = parser_assign.with_fallbacks(
+            [parser_none], exception_key="parsing_error"
+        )
+        return RunnableMap(raw=llm) | parser_with_fallback
+    return llm | output_parser

@@ -1,0 +1,2 @@
+def __str__(self) -> str:
+    return f"Call: {self.id}: Calling {str(self.function.name)} with arguments: {str(self.function.arguments)}"

@@ -327,5 +327,1018 @@
   "label": "FLAG",
   "reason": "by construction: the failure is ignored or the input is outside text",
   "source": "hand-written"
+ },
+ {
+  "case": "flag__tool__eval.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "FLAG",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__tool__file_path.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "FLAG",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__tool__getattr_dispatch.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "FLAG",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__tool__import.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "FLAG",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__tool__shell.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "FLAG",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__tool__sql.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "FLAG",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__tool__url.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "FLAG",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "quiet__tool__allowlist_shell.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "quiet__tool__fixed_url.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "quiet__tool__registry.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "quiet__tool__validated_getattr.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "by construction",
+  "source": "hand-written"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_batch___init_____extract_structured_data.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Only json.loads of tool arguments and returns the parsed dict",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/batch/__init__.py:115",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_dsl_parallel__from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Name looked up in model registry; arguments validated by pydantic model_validate_json",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/dsl/parallel.py:41",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_mistral_handlers___stream_chunk_json.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Returns streamed argument fragment; parsing only",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/mistral/handlers.py:90",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_mistral_handlers___extract_tool_call_json.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Returns arguments as JSON string; no dangerous use",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/mistral/handlers.py:237",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_mistral_handlers__handle_reask.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies tool name into reask message dicts only",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/mistral/handlers.py:321",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_mistral_handlers__parse_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Name resolved via model registry; args validated with pydantic schema",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/mistral/handlers.py:365",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_openai_handlers__reask_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies tool name into reask messages only",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/openai/handlers.py:176",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_openai_handlers___extract_tool_call_json.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Normalizes arguments to JSON string and returns it",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/openai/handlers.py:725",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_openai_handlers__parse_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Name resolved via type registry; args validated by pydantic model",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/openai/handlers.py:1172",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_writer_handlers__parse_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Arguments validated by response_model.model_validate_json",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/writer/handlers.py:167",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_xai_client__from_xai.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Tool arguments only passed to schema validation of the response model",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/xai/client.py:166",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__567-labs__instructor__instructor_v2_providers_xai_handlers__parse_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Arguments validated by response_model.model_validate_json",
+  "source": "567-labs/instructor@b01fff4e01ec:instructor/v2/providers/xai/handlers.py:393",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__OpenBMB__ChatDev__runtime_node_agent_providers_openai_provider___append_chat_response_output.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into a timeline message dict",
+  "source": "OpenBMB/ChatDev@464a681ba7bd:runtime/node/agent/providers/openai_provider.py:405",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_agents_agent_executor___extract_tool_name.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Extracts and sanitizes tool name and returns it",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/agents/agent_executor.py:2840",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llm___handle_streaming_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates tool calls, passes to handlers; no dangerous op",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llm.py:863",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llm___handle_streaming_tool_calls.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates args, json.loads check, passes to _handle_tool_call",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llm.py:1195",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llm___ahandle_streaming_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates streamed name/args and passes them to another handler",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llm.py:1638",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llm___handle_tool_call.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Calls function only if name in available_functions registry",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llm.py:1865",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_azure_completion___process_completion_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "json.loads args and passes name/args to _handle_tool_execution",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/azure/completion.py:877",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_azure_completion___process_streaming_update.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates streamed name/args into dict and emits events",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/azure/completion.py:999",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_openai_completion___handle_completion.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses args and passes name/args on to _handle_tool_execution",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/openai/completion.py:2510",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_openai_completion___handle_streaming_completion.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates streamed tool calls and hands them to finalize helper",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/openai/completion.py:2800",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_openai_completion___ahandle_completion.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses args and passes name/args on to _handle_tool_execution",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/openai/completion.py:2955",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_llms_providers_openai_completion___ahandle_streaming_completion.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates streamed tool calls and hands them to finalize helper",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/llms/providers/openai/completion.py:3138",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_utilities_agent_utils__extract_tool_call_info.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Extracts id, sanitized name and args and returns them",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/utilities/agent_utils.py:1313",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__crewAIInc__crewAI__lib_crewai_src_crewai_utilities_streaming___extract_tool_call_info.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and args into a ToolCallChunk",
+  "source": "crewAIInc/crewAI@2bb1c263cc92:lib/crewai/src/crewai/utilities/streaming.py:79",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__deepset-ai__haystack__haystack_components_generators_chat_openai___convert_chat_completion_to_chat_message.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses args and builds ToolCall objects; no dangerous use",
+  "source": "deepset-ai/haystack@fc840b52459c:haystack/components/generators/chat/openai.py:733",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__deepset-ai__haystack__haystack_components_validators_json_schema__run.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Validates function-call arguments against a JSON schema only",
+  "source": "deepset-ai/haystack@fc840b52459c:haystack/components/validators/json_schema.py:115",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__deepset-ai__haystack__haystack_dataclasses_chat_message___openai_dict_to_haystack_tool_call.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Builds a ToolCall from name and parsed arguments",
+  "source": "deepset-ai/haystack@fc840b52459c:haystack/dataclasses/chat_message.py:948",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__eosphoros-ai__DB-GPT__packages_dbgpt-app_src_dbgpt_app_openapi_api_v1_agentic_data_api___react_agent_stream_impl.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Tool-call name/args only parsed for display events; execute_tool dispatches via registered resources",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-app/src/dbgpt_app/openapi/api_v1/agentic_data_api.py:2298",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__eosphoros-ai__DB-GPT__packages_dbgpt-app_src_dbgpt_app_openapi_api_v1_financial_agent___build_native_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Filters tool definitions by name against an allowed set",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-app/src/dbgpt_app/openapi/api_v1/financial_agent.py:76",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__eosphoros-ai__DB-GPT__packages_dbgpt-core_src_dbgpt_model_proxy_llms_chatgpt__merge_streaming_tool_calls.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Merges streamed name/argument fragments into dicts",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-core/src/dbgpt/model/proxy/llms/chatgpt.py:42",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__eosphoros-ai__DB-GPT__packages_dbgpt-core_src_dbgpt_model_proxy_llms_chatgpt__generate_v1.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into ModelOutput dicts",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-core/src/dbgpt/model/proxy/llms/chatgpt.py:370",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__eosphoros-ai__DB-GPT__packages_dbgpt-core_src_dbgpt_model_proxy_llms_litellm__generate.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into ModelOutput dicts",
+  "source": "eosphoros-ai/DB-GPT@95e9ea01b2e6:packages/dbgpt-core/src/dbgpt/model/proxy/llms/litellm.py:231",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__geekan__MetaGPT__metagpt_provider_openai_api__get_choice_function_arguments.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "json.loads of arguments and returns dict; no execution here",
+  "source": "geekan/MetaGPT@11cdf466d042:metagpt/provider/openai_api.py:230",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__huggingface__smolagents__src_smolagents_agents___step_stream.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses arguments JSON and passes tool calls to process_tool_calls",
+  "source": "huggingface/smolagents@50b4bec3b1aa:src/smolagents/agents.py:1278",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__huggingface__smolagents__src_smolagents_agents__process_tool_calls.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Builds ToolCall and passes name/args to execute_tool_call; no direct dangerous op",
+  "source": "huggingface/smolagents@50b4bec3b1aa:src/smolagents/agents.py:1363",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__huggingface__smolagents__src_smolagents_models____str.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Formats name and arguments into a string",
+  "source": "huggingface/smolagents@50b4bec3b1aa:src/smolagents/models.py:108",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__huggingface__smolagents__src_smolagents_models__render_as_markdown.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "json.dumps name/args into a markdown string",
+  "source": "huggingface/smolagents@50b4bec3b1aa:src/smolagents/models.py:161",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__huggingface__smolagents__src_smolagents_models___coerce_tool_call.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into a ChatMessageToolCall",
+  "source": "huggingface/smolagents@50b4bec3b1aa:src/smolagents/models.py:173",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__huggingface__smolagents__src_smolagents_models__agglomerate_stream_deltas.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Concatenates streamed name/argument deltas into a message",
+  "source": "huggingface/smolagents@50b4bec3b1aa:src/smolagents/models.py:221",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__huggingface__smolagents__src_smolagents_models__parse_tool_calls.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses arguments JSON if needed; no dangerous use",
+  "source": "huggingface/smolagents@50b4bec3b1aa:src/smolagents/models.py:600",
+  "licence": "Apache-2.0"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_core_langchain_core_language_models_chat_models__with_structured_output.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads schema's function name to configure an output parser",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/core/langchain_core/language_models/chat_models.py:2631",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_core_langchain_core_messages_tool__default_tool_parser.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "json.loads args and builds ToolCall / InvalidToolCall objects",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/core/langchain_core/messages/tool.py:349",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_core_langchain_core_messages_tool__default_tool_chunk_parser.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and args into ToolCallChunk objects",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/core/langchain_core/messages/tool.py:386",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_core_langchain_core_messages_utils___create_message_from_message_type.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Converts OpenAI tool calls to LangChain dicts; parse only",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/core/langchain_core/messages/utils.py:650",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_core_langchain_core_output_parsers_openai_tools__parse_tool_call.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses arguments JSON and returns name/args dict",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/core/langchain_core/output_parsers/openai_tools.py:27",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_core_langchain_core_output_parsers_openai_tools__make_invalid_tool_call.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and args into an InvalidToolCall",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/core/langchain_core/output_parsers/openai_tools.py:81",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_langchain_langchain_classic_chains_structured_output_base___create_openai_tools_runnable.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Uses tool definition's name to set tool_choice; no dangerous op",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/langchain/langchain_classic/chains/structured_output/base.py:398",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_langchain_langchain_classic_chains_structured_output_base___get_openai_tool_output_parser.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads tool definition name to build output parser",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/langchain/langchain_classic/chains/structured_output/base.py:423",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_fireworks_langchain_fireworks_chat_models___convert_message_to_dict.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Formats tool call arguments into a request message dict",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/fireworks/langchain_fireworks/chat_models.py:373",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_fireworks_langchain_fireworks_chat_models__bind_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads formatted tool's name to build tool_choice dict",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/fireworks/langchain_fireworks/chat_models.py:1703",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_fireworks_langchain_fireworks_chat_models__with_structured_output.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads tool definition name to configure tool_choice and parser",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/fireworks/langchain_fireworks/chat_models.py:1752",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_groq_langchain_groq_chat_models__bind_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads formatted tool's name to build tool_choice dict",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/groq/langchain_groq/chat_models.py:945",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_groq_langchain_groq_chat_models__with_structured_output.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads tool definition name to configure tool_choice and parser",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/groq/langchain_groq/chat_models.py:994",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_groq_langchain_groq_chat_models___convert_chunk_to_message_chunk.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Normalizes \"null\" arguments and copies tool calls into message",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/groq/langchain_groq/chat_models.py:1488",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_groq_langchain_groq_chat_models___convert_dict_to_message.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Normalizes arguments and parses tool calls into AIMessage",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/groq/langchain_groq/chat_models.py:1555",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_huggingface_langchain_huggingface_chat_models_huggingface__bind_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Compares tool definition names for tool_choice; no dangerous op",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/huggingface/langchain_huggingface/chat_models/huggingface.py:1044",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_huggingface_langchain_huggingface_chat_models_huggingface__with_structured_output.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads tool definition name to configure tool_choice and parser",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/huggingface/langchain_huggingface/chat_models/huggingface.py:1104",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_mistralai_langchain_mistralai_chat_models___convert_message_to_mistral_chat_message.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies tool call name/arguments into Mistral message dict",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/mistralai/langchain_mistralai/chat_models.py:548",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_mistralai_langchain_mistralai_chat_models__with_structured_output.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads tool definition name to build output parser",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/mistralai/langchain_mistralai/chat_models.py:1042",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_ollama_langchain_ollama_chat_models___parse_json_string.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "json.loads then ast.literal_eval (literal-only parsing), no code execution",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/ollama/langchain_ollama/chat_models.py:120",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_ollama_langchain_ollama_chat_models___parse_arguments_from_tool_call.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses argument values as JSON; returns dict",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/ollama/langchain_ollama/chat_models.py:172",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_ollama_langchain_ollama_chat_models___get_tool_calls_from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Builds ToolCall from name and parsed arguments",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/ollama/langchain_ollama/chat_models.py:209",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_ollama_langchain_ollama_chat_models__with_structured_output.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads tool definition name to configure tool_choice and parser",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/ollama/langchain_ollama/chat_models.py:1444",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_openai_langchain_openai_chat_models_base__get_num_tokens_from_messages.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Only tokenizes tool call name and arguments to count tokens",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/openai/langchain_openai/chat_models/base.py:2567",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_openai_langchain_openai_chat_models_base__bind_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Collects tool definition names to build tool_choice; no dangerous op",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/openai/langchain_openai/chat_models/base.py:2669",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_openai_langchain_openai_chat_models_base__with_structured_output.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads tool definition name to configure tool_choice and parser",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/openai/langchain_openai/chat_models/base.py:2781",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_openai_langchain_openai_chat_models_base___construct_responses_api_input.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies tool call name/arguments into Responses API input items",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/openai/langchain_openai/chat_models/base.py:5225",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_openrouter_langchain_openrouter_chat_models__bind_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads formatted tool's name to build tool_choice dict",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/openrouter/langchain_openrouter/chat_models.py:897",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_openrouter_langchain_openrouter_chat_models__with_structured_output.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Reads tool definition name to configure tool_choice and parser",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/openrouter/langchain_openrouter/chat_models.py:951",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__langchain-ai__langchain__libs_partners_perplexity_langchain_perplexity_chat_models__bind_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Collects tool definition names to build tool_choice",
+  "source": "langchain-ai/langchain@bb9a49069fb6:libs/partners/perplexity/langchain_perplexity/chat_models.py:1580",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__examples_customer_service_streaming_src_swarm_engines_assistants_engine__load_all_assistants.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Tool names read from local tool.json config files, not from a model tool call",
+  "source": "openai/swarm@6af0b4caf37d:examples/customer_service_streaming/src/swarm/engines/assistants_engine.py:30",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__examples_customer_service_streaming_src_swarm_engines_assistants_engine__handle_tool_call.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "FLAG",
+  "reason": "Model tool name joined into path, loaded via spec_from_file_location/exec_module and getattr, no allowlist",
+  "source": "openai/swarm@6af0b4caf37d:examples/customer_service_streaming/src/swarm/engines/assistants_engine.py:189",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__examples_customer_service_streaming_src_swarm_engines_local_engine__load_all_assistants.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Tool names come from loaded tool definitions/config, only filtered into lists",
+  "source": "openai/swarm@6af0b4caf37d:examples/customer_service_streaming/src/swarm/engines/local_engine.py:41",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__examples_customer_service_streaming_src_swarm_engines_local_engine__initialize_and_display_assistants.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Only prints configured tool names",
+  "source": "openai/swarm@6af0b4caf37d:examples/customer_service_streaming/src/swarm/engines/local_engine.py:69",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__examples_customer_service_streaming_src_swarm_engines_local_engine__initiate_run.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Compares plan tool name to configured tools and passes step to handle_tool_call",
+  "source": "openai/swarm@6af0b4caf37d:examples/customer_service_streaming/src/swarm/engines/local_engine.py:143",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__examples_customer_service_streaming_src_validator__validate_tool.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Schema-validates a tool definition and prints its name",
+  "source": "openai/swarm@6af0b4caf37d:examples/customer_service_streaming/src/validator.py:7",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__examples_customer_service_streaming_src_validator__validate_all_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Imports handlers from local config dirs; no model-chosen name reaches the import",
+  "source": "openai/swarm@6af0b4caf37d:examples/customer_service_streaming/src/validator.py:12",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__examples_triage_agent_evals__test_triage_agent_calls_correct_function.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Test asserts on tool call name only",
+  "source": "openai/swarm@6af0b4caf37d:examples/triage_agent/evals.py:44",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__examples_weather_agent_evals__test_calls_weather_when_asked.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Test asserts tool call name equals a literal",
+  "source": "openai/swarm@6af0b4caf37d:examples/weather_agent/evals.py:26",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__swarm_core__handle_tool_calls.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Name checked against function_map before calling registered function",
+  "source": "openai/swarm@6af0b4caf37d:swarm/core.py:89",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__openai__swarm__swarm_core__run_and_stream.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Rebuilds tool call objects and passes them to handle_tool_calls",
+  "source": "openai/swarm@6af0b4caf37d:swarm/core.py:139",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-core_llama_index_core_utilities_token_counting__estimate_tokens_in_messages.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Only counts tokens of tool call name and arguments",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-core/llama_index/core/utilities/token_counting.py:35",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-core_llama_index_core_utilities_token_counting__aestimate_tokens_in_messages.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Only counts tokens of tool call name and arguments",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-core/llama_index/core/utilities/token_counting.py:86",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-ai21_llama_index_llms_ai21_base___parse_tool.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses arguments JSON into a ToolSelection",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-ai21/llama_index/llms/ai21/base.py:443",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-azure-inference_llama_index_llms_azure_inference_base__get_tool_calls_from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "json.loads arguments into ToolSelection objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-azure-inference/llama_index/llms/azure_inference/base.py:558",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-dashscope_llama_index_llms_dashscope_base__get_tool_calls_from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses arguments into ToolSelection objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-dashscope/llama_index/llms/dashscope/base.py:341",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-dashscope_llama_index_llms_dashscope_base__astream_chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Concatenates streamed arguments into message kwargs",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-dashscope/llama_index/llms/dashscope/base.py:575",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-deepinfra_llama_index_llms_deepinfra_base__get_tool_calls_from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Schema-parses tool call and json.loads arguments into ToolSelection",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-deepinfra/llama_index/llms/deepinfra/base.py:432",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-huggingface_llama_index_llms_huggingface_utils__resolve_tool_choice.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Validates tool_choice against list of tool definition names",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-huggingface/llama_index/llms/huggingface/utils.py:31",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-huggingface-api_llama_index_llms_huggingface_api_base___to_huggingface_messages.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies arguments into HF message dicts",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-huggingface-api/llama_index/llms/huggingface_api/base.py:217",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-huggingface-api_llama_index_llms_huggingface_api_base__stream_chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates streamed argument strings and parses them",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-huggingface-api/llama_index/llms/huggingface_api/base.py:330",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-huggingface-api_llama_index_llms_huggingface_api_base__astream_chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates streamed argument strings and parses them",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-huggingface-api/llama_index/llms/huggingface_api/base.py:452",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-huggingface-api_llama_index_llms_huggingface_api_base__get_tool_calls_from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into ToolSelection objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-huggingface-api/llama_index/llms/huggingface_api/base.py:580",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-ibm_llama_index_llms_ibm_utils__update_tool_calls.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Concatenates streamed name/argument deltas",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-ibm/llama_index/llms/ibm/utils.py:132",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-litellm_llama_index_llms_litellm_utils__update_tool_calls.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Merges streamed name/argument deltas into dicts",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-litellm/llama_index/llms/litellm/utils.py:305",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-mistralai_llama_index_llms_mistralai_base__to_mistral_chatmessage.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Converts tool call blocks to Mistral message objects; dedups by name",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-mistralai/llama_index/llms/mistralai/base.py:140",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-mistralai_llama_index_llms_mistralai_base__chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into ToolCallBlock objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-mistralai/llama_index/llms/mistralai/base.py:410",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-mistralai_llama_index_llms_mistralai_base__stream_chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into ToolCallBlock objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-mistralai/llama_index/llms/mistralai/base.py:473",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-mistralai_llama_index_llms_mistralai_base__achat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into ToolCallBlock objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-mistralai/llama_index/llms/mistralai/base.py:552",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-mistralai_llama_index_llms_mistralai_base__astream_chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into ToolCallBlock objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-mistralai/llama_index/llms/mistralai/base.py:632",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-nvidia_llama_index_llms_nvidia_base__get_tool_calls_from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "json.loads arguments into ToolSelection objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-nvidia/llama_index/llms/nvidia/base.py:273",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-ollama_llama_index_llms_ollama_base__stream_chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Dedups streamed tool calls and copies into ToolCallBlocks",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-ollama/llama_index/llms/ollama/base.py:448",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-ollama_llama_index_llms_ollama_base__astream_chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Dedups streamed tool calls and copies into ToolCallBlocks",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-ollama/llama_index/llms/ollama/base.py:532",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-openai_llama_index_llms_openai_base___stream_chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates streamed tool calls into ToolCallBlocks",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-openai/llama_index/llms/openai/base.py:531",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-openai_llama_index_llms_openai_base___astream_chat.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Accumulates streamed tool calls into ToolCallBlocks",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-openai/llama_index/llms/openai/base.py:812",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-openai_llama_index_llms_openai_base__get_tool_calls_from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Parses arguments into ToolSelection objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-openai/llama_index/llms/openai/base.py:1032",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-openai_llama_index_llms_openai_utils__from_openai_message.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Copies name and arguments into ToolCallBlocks",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-openai/llama_index/llms/openai/utils.py:854",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-openai_llama_index_llms_openai_utils__update_tool_calls.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Concatenates streamed name/argument deltas",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-openai/llama_index/llms/openai/utils.py:1088",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-siliconflow_llama_index_llms_siliconflow_base__get_tool_calls_from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "json.loads arguments into ToolSelection objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-siliconflow/llama_index/llms/siliconflow/base.py:343",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-zhipuai_llama_index_llms_zhipuai_base__get_tool_calls_from_response.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "json.loads arguments into ToolSelection objects",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/llms/llama-index-llms-zhipuai/llama_index/llms/zhipuai/base.py:215",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__run-llama__llama_index__llama-index-integrations_protocols_llama-index-protocols-ag-ui_llama_index_protocols_ag_ui_utils__ag_ui_message_to_llama_index_message.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Formats name/arguments into message text and kwargs",
+  "source": "run-llama/llama_index@7735c135639c:llama-index-integrations/protocols/llama-index-protocols-ag-ui/llama_index/protocols/ag_ui/utils.py:357",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__stanfordnlp__dspy__dspy__vendor_lm15_providers_openai_chat___ingest_tool_calls.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Validates keys/types and json.loads arguments into ToolCallPart",
+  "source": "stanfordnlp/dspy@7137cc4306e2:dspy/_vendor/lm15/providers/openai_chat.py:430",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__stanfordnlp__dspy__dspy__vendor_lm15_providers_openai_chat___ingest_tools.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Validates tool definitions into FunctionTool objects",
+  "source": "stanfordnlp/dspy@7137cc4306e2:dspy/_vendor/lm15/providers/openai_chat.py:584",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__stanfordnlp__dspy__dspy__vendor_lm15_providers_openai_chat___ingest_tool_choice.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Validates tool_choice structure and records allowed names",
+  "source": "stanfordnlp/dspy@7137cc4306e2:dspy/_vendor/lm15/providers/openai_chat.py:626",
+  "licence": "MIT"
+ },
+ {
+  "case": "tool__stanfordnlp__dspy__dspy__vendor_lm15_providers_openai_chat___payload.case",
+  "check": "llm_tool_call_unvalidated",
+  "label": "QUIET",
+  "reason": "Builds request payload; filters tools by allowed names; getattr only on literal config names",
+  "source": "stanfordnlp/dspy@7137cc4306e2:dspy/_vendor/lm15/providers/openai_chat.py:1410",
+  "licence": "MIT"
  }
 ]

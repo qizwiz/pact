@@ -1,0 +1,242 @@
+def _construct_responses_api_input(
+    messages: Sequence[BaseMessage], *, store: bool | None = None
+) -> list:
+    """Construct the input for the OpenAI Responses API.
+
+    Args:
+        messages: Conversation history to serialize into Responses API input items.
+        store: Mirrors the request's `store` flag, controlling stateless-replay
+            behavior.
+
+            When `False`, the server does not persist response items, so
+            previously returned item IDs cannot be resolved on the next turn.
+            Assistant message IDs (`msg_*`) are therefore omitted and reasoning
+            blocks are dropped unless they carry `encrypted_content` (which can be
+            replayed without server-side storage).
+
+            When `True` or `None` (the default, matching the server's
+            stored-by-default behavior), item IDs and reasoning blocks
+            are preserved.
+
+    Returns:
+        A list of Responses API input items derived from `messages`.
+    """
+    input_ = []
+    for lc_msg in messages:
+        if isinstance(lc_msg, AIMessage):
+            lc_msg = _convert_from_v03_ai_message(lc_msg)
+            msg = _convert_message_to_dict(lc_msg, api="responses")
+            if isinstance(msg.get("content"), list) and all(
+                isinstance(block, dict) for block in msg["content"]
+            ):
+                tcs: list[types.ToolCall] = [
+                    {
+                        "type": "tool_call",
+                        "name": tool_call["name"],
+                        "args": tool_call["args"],
+                        "id": tool_call.get("id"),
+                    }
+                    for tool_call in lc_msg.tool_calls
+                ]
+                msg["content"] = _convert_from_v1_to_responses(msg["content"], tcs)
+        else:
+            msg = _convert_message_to_dict(lc_msg, api="responses")
+            # Get content from non-standard content blocks
+            if isinstance(msg["content"], list):
+                for i, block in enumerate(msg["content"]):
+                    if isinstance(block, dict) and block.get("type") == "non_standard":
+                        msg["content"][i] = block["value"]
+        # "name" parameter unsupported
+        if "name" in msg:
+            msg.pop("name")
+        if msg["role"] == "tool":
+            tool_output = msg["content"]
+            computer_call_output = _make_computer_call_output_from_message(
+                cast(ToolMessage, lc_msg)
+            )
+            custom_tool_output = _make_custom_tool_output_from_message(lc_msg)  # type: ignore[arg-type]
+            if computer_call_output:
+                input_.append(computer_call_output)
+            elif custom_tool_output:
+                input_.append(custom_tool_output)
+            else:
+                tool_output = _ensure_valid_tool_message_content(tool_output)
+                function_call_output = {
+                    "type": "function_call_output",
+                    "output": tool_output,
+                    "call_id": msg["tool_call_id"],
+                }
+                input_.append(function_call_output)
+        elif msg["role"] == "assistant":
+            if isinstance(msg.get("content"), list):
+                for block in msg["content"]:
+                    if isinstance(block, dict) and (block_type := block.get("type")):
+                        # Aggregate content blocks for a single message
+                        if block_type in ("text", "output_text", "refusal"):
+                            msg_id = block.get("id")
+                            phase = block.get("phase")
+                            if block_type in ("text", "output_text"):
+                                # Defensive check: block may not have "text" key
+                                text = block.get("text")
+                                if text is None:
+                                    # Skip blocks without text content
+                                    continue
+                                new_block = {
+                                    "type": "output_text",
+                                    "text": text,
+                                    "annotations": [
+                                        _format_annotation_from_lc(annotation)
+                                        for annotation in block.get("annotations") or []
+                                    ],
+                                }
+                            elif block_type == "refusal":
+                                new_block = {
+                                    "type": "refusal",
+                                    "refusal": block["refusal"],
+                                }
+                            for item in input_:
+                                if (item_id := item.get("id")) and item_id == msg_id:
+                                    # If existing block with this ID, append to it
+                                    if "content" not in item:
+                                        item["content"] = []
+                                    item["content"].append(new_block)
+                                    if phase is not None:
+                                        item["phase"] = phase
+                                    break
+                            else:
+                                # If no block with this ID, create a new one
+                                new_item: dict = {
+                                    "type": "message",
+                                    "content": [new_block],
+                                    "role": "assistant",
+                                }
+                                if (
+                                    store is not False
+                                    and msg_id
+                                    and not msg_id.startswith(LC_AUTO_PREFIX)
+                                ):
+                                    # LangChain-auto-generated (`lc_`) IDs are not
+                                    # provider-issued; the Responses API rejects
+                                    # them (expects `msg_...`), so don't forward.
+                                    new_item["id"] = msg_id
+                                if phase is not None:
+                                    new_item["phase"] = phase
+                                input_.append(new_item)
+                        elif block_type == "reasoning":
+                            if store is not False or block.get("encrypted_content"):
+                                input_.append(_pop_index_and_sub_index(block))
+                        elif block_type in (
+                            "compaction",
+                            "web_search_call",
+                            "file_search_call",
+                            "function_call",
+                            "computer_call",
+                            "custom_tool_call",
+                            "code_interpreter_call",
+                            "mcp_call",
+                            "mcp_list_tools",
+                            "mcp_approval_request",
+                            "tool_search_call",
+                            "tool_search_output",
+                            "apply_patch_call",
+                            "apply_patch_call_output",
+                            "reasoning_deadline",
+                            "current_time_reminder",
+                            "clock_call",
+                            "clock_call_output",
+                        ):
+                            input_.append(_pop_index_and_sub_index(block))
+                        elif block_type == "image_generation_call":
+                            # A previous image generation call can be referenced by ID
+                            if store is not False:
+                                input_.append(
+                                    {"type": "image_generation_call", "id": block["id"]}
+                                )
+                            else:
+                                # ID-only references require stored server state. For
+                                # stateless requests, replay full items and drop bare
+                                # references that the backend cannot resolve.
+                                image_generation_call = _pop_index_and_sub_index(block)
+                                if set(image_generation_call) - {"type", "id"}:
+                                    input_.append(image_generation_call)
+                        else:
+                            pass
+            elif isinstance(msg.get("content"), str):
+                input_.append(
+                    {
+                        "type": "message",
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "text": msg["content"],
+                                "annotations": [],
+                            }
+                        ],
+                    }
+                )
+
+            # Add function calls from tool calls if not already present
+            if tool_calls := msg.pop("tool_calls", None):
+                content_call_ids = {
+                    block["call_id"]
+                    for block in input_
+                    if block.get("type") in ("function_call", "custom_tool_call")
+                    and "call_id" in block
+                }
+                for tool_call in tool_calls:
+                    if tool_call["id"] not in content_call_ids:
+                        function_call = {
+                            "type": "function_call",
+                            "name": tool_call["function"]["name"],
+                            "arguments": tool_call["function"]["arguments"],
+                            "call_id": tool_call["id"],
+                        }
+                        input_.append(function_call)
+
+        elif msg["role"] in ("user", "system", "developer"):
+            if isinstance(msg["content"], list):
+                new_blocks = []
+                non_message_item_types = (
+                    "mcp_approval_response",
+                    "tool_search_output",
+                    "apply_patch_call_output",
+                    "configuration_update",
+                )
+                for block in msg["content"]:
+                    if block["type"] in ("text", "image_url", "file"):
+                        new_blocks.append(
+                            _convert_chat_completions_blocks_to_responses(block)
+                        )
+                    elif block["type"] in ("input_text", "input_image", "input_file"):
+                        new_blocks.append(block)
+                    elif block["type"] in non_message_item_types:
+                        input_.append(block)
+                    elif block["type"] == _ADDITIONAL_TOOLS_BLOCK_TYPE:
+                        if isinstance(lc_msg, SystemMessage):
+                            input_.append(block)
+                    elif _is_system_role(msg["role"]):
+                        # System content is a closed set here, so an unrecognized
+                        # block is a mistake rather than something to forward.
+                        # User content keeps its long-standing silent drop, where
+                        # the set is open and warning would be noise.
+                        warnings.warn(
+                            f"Content block {block['type']!r} was dropped from a "
+                            "system message: the Responses API has no input item "
+                            "of that type, so it cannot be placed in the request.",
+                            UserWarning,
+                            stacklevel=2,
+                        )
+                    else:
+                        pass
+                msg["content"] = new_blocks
+                if msg["content"]:
+                    msg["type"] = "message"
+                    input_.append(msg)
+            else:
+                msg["type"] = "message"
+                input_.append(msg)
+        else:
+            input_.append(msg)
+
+    return input_

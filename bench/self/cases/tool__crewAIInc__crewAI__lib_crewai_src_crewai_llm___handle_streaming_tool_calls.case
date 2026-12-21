@@ -1,0 +1,48 @@
+def _handle_streaming_tool_calls(
+    self,
+    tool_calls: list[ChatCompletionDeltaToolCall],
+    accumulated_tool_args: defaultdict[int, AccumulatedToolArgs],
+    available_functions: dict[str, Any] | None = None,
+    from_task: Task | None = None,
+    from_agent: BaseAgent | None = None,
+    response_id: str | None = None,
+) -> Any:
+    for tool_call in tool_calls:
+        current_tool_accumulator = accumulated_tool_args[tool_call.index]
+
+        if tool_call.function.name:
+            current_tool_accumulator.function.name = tool_call.function.name
+
+        if tool_call.function.arguments:
+            current_tool_accumulator.function.arguments += (
+                tool_call.function.arguments
+            )
+
+        crewai_event_bus.emit(
+            self,
+            event=LLMStreamChunkEvent(
+                tool_call=tool_call.to_dict(),
+                chunk=tool_call.function.arguments,
+                from_task=from_task,
+                from_agent=from_agent,
+                call_type=LLMCallType.TOOL_CALL,
+                response_id=response_id,
+                call_id=get_current_call_id(),
+            ),
+        )
+
+        if (
+            current_tool_accumulator.function.name
+            and current_tool_accumulator.function.arguments
+            and available_functions
+        ):
+            try:
+                json.loads(current_tool_accumulator.function.arguments)
+
+                return self._handle_tool_call(
+                    [current_tool_accumulator],
+                    available_functions,
+                )
+            except json.JSONDecodeError:
+                continue
+    return None

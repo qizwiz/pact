@@ -1,0 +1,69 @@
+async def astream_chat(
+    self, messages: Sequence[ChatMessage], **kwargs: Any
+) -> ChatResponseAsyncGen:
+    # convert messages to mistral ChatMessage
+
+    messages = to_mistral_chatmessage(messages, models=self._models)
+    all_kwargs = self._get_all_kwargs(**kwargs)
+
+    response = await self._client.chat.stream_async(messages=messages, **all_kwargs)
+
+    async def gen() -> ChatResponseAsyncGen:
+        content = ""
+        blocks: List[ThinkingBlock | TextBlock | ToolCallBlock] = []
+        async for chunk in response:
+            delta = chunk.data.choices[0].delta
+            role = delta.role or MessageRole.ASSISTANT
+            # NOTE: Unlike openAI, we are directly injecting the tool calls
+            if delta.tool_calls:
+                for tool_call in delta.tool_calls:
+                    if isinstance(tool_call, self._models.ToolCall):
+                        blocks.append(
+                            ToolCallBlock(
+                                tool_call_id=tool_call.id,
+                                tool_name=tool_call.function.name,
+                                tool_kwargs=tool_call.function.arguments,
+                            )
+                        )
+
+            content_delta = delta.content or ""
+            content_delta_str = ""
+            if isinstance(content_delta, str):
+                content_delta_str = content_delta
+            else:
+                for chunk in content_delta:
+                    if isinstance(chunk, self._models.TextChunk):
+                        content_delta_str += chunk.text + "\n"
+                    elif isinstance(chunk, self._models.ThinkChunk):
+                        for c in chunk.thinking:
+                            if isinstance(c, self._models.TextChunk):
+                                content_delta_str += c.text + "\n"
+                    else:
+                        continue
+
+            content += content_delta_str
+
+            # decide whether to include thinking in deltas/responses
+            if self.model in MISTRAL_AI_REASONING_MODELS:
+                thinking_txt, response_txt = self._separate_thinking(content)
+                if thinking_txt:
+                    blocks.append(ThinkingBlock(content=thinking_txt))
+
+                content = response_txt if not self.show_thinking else content
+
+                # If thinking hasn't ended, don't include it in the delta
+                if thinking_txt is None and not self.show_thinking:
+                    content_delta = ""
+
+            blocks.append(TextBlock(text=content))
+
+            yield ChatResponse(
+                message=ChatMessage(
+                    role=role,
+                    blocks=blocks,
+                ),
+                delta=content_delta_str,
+                raw=chunk,
+            )
+
+    return gen()

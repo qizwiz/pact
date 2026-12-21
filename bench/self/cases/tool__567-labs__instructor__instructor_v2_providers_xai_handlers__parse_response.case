@@ -1,0 +1,56 @@
+def parse_response(
+    self,
+    response: Any,
+    response_model: type[BaseModel],
+    validation_context: dict[str, Any] | None = None,
+    strict: bool | None = None,
+    stream: bool | None = None,
+    is_async: bool = False,  # noqa: ARG002
+) -> Any:
+    """Parse tool call response from xAI."""
+    # Check for streaming
+    if self._should_parse_streaming(response_model, stream):
+        return self._parse_streaming_response(
+            response_model,
+            response,
+            validation_context,
+            strict,
+        )
+
+    # Handle xAI response format
+    # xAI returns tool_calls in the response
+    if hasattr(response, "tool_calls") and response.tool_calls:
+        args = response.tool_calls[0].function.arguments
+        if isinstance(args, dict):
+            args = json.dumps(args)
+        parsed = response_model.model_validate_json(
+            args,
+            context=validation_context,
+            strict=strict,
+        )
+        return self._finalize_parsed_result(response_model, response, parsed)
+
+    # Fallback: try to extract from text content
+    text_content = ""
+    if hasattr(response, "text") and response.text:
+        text_content = str(response.text)
+    elif hasattr(response, "content") and response.content:
+        content = response.content
+        if isinstance(content, str):
+            text_content = content
+        elif isinstance(content, list) and content:
+            text_content = str(content[0])
+
+    if text_content:
+        json_str = extract_json_from_codeblock(text_content)
+        parsed = response_model.model_validate_json(
+            json_str,
+            context=validation_context,
+            strict=strict,
+        )
+        return self._finalize_parsed_result(response_model, response, parsed)
+
+    raise ValueError(
+        f"No tool calls returned from xAI and no text content available. "
+        f"Response: {response}"
+    )

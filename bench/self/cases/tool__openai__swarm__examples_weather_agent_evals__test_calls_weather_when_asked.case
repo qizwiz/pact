@@ -1,0 +1,5 @@
+def test_calls_weather_when_asked(query):
+    tool_calls = run_and_get_tool_calls(weather_agent, query)
+
+    assert len(tool_calls) == 1
+    assert tool_calls[0]["function"]["name"] == "get_weather"

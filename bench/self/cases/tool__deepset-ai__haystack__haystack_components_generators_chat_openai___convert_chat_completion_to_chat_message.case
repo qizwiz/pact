@@ -1,0 +1,47 @@
+def _convert_chat_completion_to_chat_message(
+    completion: ChatCompletion | ParsedChatCompletion, choice: Choice
+) -> ChatMessage:
+    """
+    Converts the non-streaming response from the OpenAI API to a ChatMessage.
+
+    :param completion: The completion returned by the OpenAI API.
+    :param choice: The choice returned by the OpenAI API.
+    :return: The ChatMessage.
+    """
+    message: ChatCompletionMessage | ParsedChatCompletionMessage = choice.message
+    text = message.content
+    tool_calls = []
+    if message.tool_calls:
+        # we currently only support function tools (not custom tools)
+        # https://platform.openai.com/docs/guides/function-calling#custom-tools
+        openai_tool_calls = [tc for tc in message.tool_calls if not isinstance(tc, ChatCompletionMessageCustomToolCall)]
+        for openai_tc in openai_tool_calls:
+            arguments_str = openai_tc.function.arguments
+            try:
+                arguments = _parse_openai_tool_call_arguments(arguments_str)
+                tool_calls.append(ToolCall(id=openai_tc.id, tool_name=openai_tc.function.name, arguments=arguments))
+            except json.JSONDecodeError:
+                logger.warning(
+                    "OpenAI returned a malformed JSON string for tool call arguments. This tool call "
+                    "will be skipped. To always generate a valid JSON, set `tools_strict` to `True`. "
+                    "Tool call ID: {_id}, Tool name: {_name}, Arguments: {_arguments}",
+                    _id=openai_tc.id,
+                    _name=openai_tc.function.name,
+                    _arguments=arguments_str,
+                )
+
+    logprobs = _serialize_object(choice.logprobs) if choice.logprobs else None
+    # A refusal arrives with finish_reason "stop", so report it as "content_filter" like other providers' refusals
+    finish_reason = "content_filter" if message.refusal and choice.finish_reason == "stop" else choice.finish_reason
+    meta = {
+        "model": completion.model,
+        "index": choice.index,
+        "finish_reason": finish_reason,
+        "usage": _serialize_object(completion.usage),
+    }
+    if logprobs:
+        meta["logprobs"] = logprobs
+    if message.refusal:
+        meta["refusal"] = message.refusal
+
+    return ChatMessage.from_assistant(text=text, tool_calls=tool_calls, meta=meta)

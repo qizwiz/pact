@@ -33,3 +33,15 @@ still write observations). Two stayed open: the vrefactor rules file (both UNSUR
 nothing states how a bad line should be handled) and a Crosshair probing loop (one
 INTENDED, one UNSURE). bench/self/ holds the settled members as labelled cases
 (QUIET: the check should stay silent), the seed set for teaching these checks.
+
+## A security check: llm_tool_call_unvalidated (Dec 21)
+
+Flags a tool name or tool arguments chosen by the model that reach a file path, an
+import, a shell, eval/exec, an SQL string, a network call or getattr with no
+allowlist or validation first. On 117 real functions that handle tool calls, from 11
+open-source agent repos, two blind reads agreed on every label and pact matched all
+117. The one real finding is in openai/swarm's customer-service example: the model's
+tool name is joined into a path under tools/ and that file is imported and run, so
+a name like `../..` loads code from outside tools/. bench/self also holds 11 cases
+by construction; the one pact still gets wrong (a model value used only as a query
+parameter to a fixed URL) is left for the nightly loop.

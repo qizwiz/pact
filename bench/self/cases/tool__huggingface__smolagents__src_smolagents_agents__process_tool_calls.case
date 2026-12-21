@@ -1,0 +1,85 @@
+def process_tool_calls(
+    self, chat_message: ChatMessage, memory_step: ActionStep
+) -> Generator[ToolCall | ToolOutput]:
+    """Process tool calls from the model output and update agent memory.
+
+    Args:
+        chat_message (`ChatMessage`): Chat message containing tool calls from the model.
+        memory_step (`ActionStep)`: Memory ActionStep to update with results.
+
+    Yields:
+        `ToolCall | ToolOutput`: The tool call or tool output.
+    """
+    # Calls must stay keyed by position, not by id: models can repeat an id and
+    # streamed replies fill missing ids with "", so keying by id silently drops
+    # the earlier call before it ever runs (#3275).
+    parallel_calls: list[ToolCall] = []
+    assert chat_message.tool_calls is not None
+    for chat_tool_call in chat_message.tool_calls:
+        tool_call = ToolCall(
+            name=chat_tool_call.function.name, arguments=chat_tool_call.function.arguments, id=chat_tool_call.id
+        )
+        yield tool_call
+        parallel_calls.append(tool_call)
+
+    # Helper function to process a single tool call
+    def process_single_tool_call(tool_call: ToolCall) -> ToolOutput:
+        tool_name = tool_call.name
+        tool_arguments = tool_call.arguments or {}
+        self.logger.log(
+            Panel(Text(f"Calling tool: '{tool_name}' with arguments: {tool_arguments}")),
+            level=LogLevel.INFO,
+        )
+        tool_call_result = self.execute_tool_call(tool_name, tool_arguments)
+        tool_call_result_type = type(tool_call_result)
+        if tool_call_result_type in [AgentImage, AgentAudio]:
+            if tool_call_result_type == AgentImage:
+                observation_name = "image.png"
+            elif tool_call_result_type == AgentAudio:
+                observation_name = "audio.mp3"
+            # TODO: tool_call_result naming could allow for different names of same type
+            self.state[observation_name] = tool_call_result
+            observation = f"Stored '{observation_name}' in memory."
+        else:
+            observation = str(tool_call_result).strip()
+        self.logger.log(
+            f"Observations: {observation.replace('[', '|')}",  # escape potential rich-tag-like components
+            level=LogLevel.INFO,
+        )
+        is_final_answer = tool_name == "final_answer"
+
+        return ToolOutput(
+            id=tool_call.id,
+            output=tool_call_result,
+            is_final_answer=is_final_answer,
+            observation=observation,
+            tool_call=tool_call,
+        )
+
+    # Process tool calls in parallel
+    outputs = {}
+    if len(parallel_calls) == 1:
+        # If there's only one call, process it directly
+        tool_call = parallel_calls[0]
+        tool_output = process_single_tool_call(tool_call)
+        outputs[0] = tool_output
+        yield tool_output
+    else:
+        # If multiple tool calls, process them in parallel
+        with ThreadPoolExecutor(self.max_tool_threads) as executor:
+            futures = {}
+            for index, tool_call in enumerate(parallel_calls):
+                ctx = copy_context()
+                futures[executor.submit(ctx.run, process_single_tool_call, tool_call)] = index
+            for future in as_completed(futures):
+                tool_output = future.result()
+                outputs[futures[future]] = tool_output
+                yield tool_output
+
+    memory_step.tool_calls = parallel_calls
+    memory_step.observations = memory_step.observations or ""
+    for tool_output in [outputs[k] for k in sorted(outputs.keys())]:
+        memory_step.observations += tool_output.observation + "\n"
+    memory_step.observations = (
+        memory_step.observations.rstrip("\n") if memory_step.observations else memory_step.observations
+    )

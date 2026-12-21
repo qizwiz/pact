@@ -1,0 +1,4 @@
+def validate_tool(tool_definition):
+    # Validate the tool using its schema
+    Tool(**tool_definition)  # Uncomment if you have a schema to validate tools
+    print(f"Validating tool: {tool_definition['function']['name']}")

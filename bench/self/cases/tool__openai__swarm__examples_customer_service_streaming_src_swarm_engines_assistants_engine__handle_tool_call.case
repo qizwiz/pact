@@ -1,0 +1,37 @@
+def handle_tool_call(self, tool_call, run):
+    tool_name = tool_call.function.name
+    tool_dir = os.path.join(os.getcwd(), 'tools', tool_name)
+    handler_path = os.path.join(tool_dir, 'handler.py')
+
+    # Dynamically import the handler function from the handler.py file
+    if os.path.isfile(handler_path):
+        spec = importlib.util.spec_from_file_location(f"{tool_name}_handler", handler_path)
+        tool_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool_module)
+        tool_handler = getattr(tool_module, tool_name+ '_assistants')
+
+        # Prepare the arguments for the handler function
+        handler_args = {'tool_id': tool_call.id}
+        tool_args = json.loads(tool_call.function.arguments)
+        for arg_name, arg_value in tool_args.items():
+            if arg_value is not None:
+                handler_args[arg_name] = arg_value
+
+        # Call the handler function with arguments
+        print(f"{Colors.HEADER}Running Tool:{Colors.ENDC} {tool_name}")
+        print(handler_args)
+        tool_response = tool_handler(**handler_args)
+
+        # Submit the tool response back to the thread
+        self.client.beta.threads.runs.submit_tool_outputs(
+            thread_id=self.thread.id,
+            run_id=run.id,
+            tool_outputs=[
+                {
+                    "tool_call_id": tool_call.id,
+                    "output": json.dumps({"result": tool_response}),
+                }
+            ],
+        )
+    else:
+        print(f"No handler found for tool {tool_name}")

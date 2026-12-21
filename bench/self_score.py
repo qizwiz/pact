@@ -19,6 +19,7 @@ SCANNERS = {
     "bare_except": "_scan_file_bare_except",
     "subprocess_exit_code_unchecked": "_scan_file_subprocess_exit_code",
     "json_loads_unguarded": "_scan_file_json_loads_unguarded",
+    "llm_tool_call_unvalidated": "_scan_file_llm_tool_call",
 }
 
 

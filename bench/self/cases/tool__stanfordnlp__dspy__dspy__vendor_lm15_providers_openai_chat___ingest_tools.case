@@ -1,0 +1,31 @@
+def _ingest_tools(provider: str, raw: Any, compat: ResolvedOpenAIChatCompat) -> list[FunctionTool | BuiltinTool]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise TypeError("tools must be an array")
+    tools: list[FunctionTool | BuiltinTool] = []
+    for index, entry in enumerate(raw):
+        entry = _ingest_object(entry, f"tools[{index}]")
+        where = f"tools[{index}]"
+        kind = entry.get("type")
+        if kind == "function":
+            _ingest_only_keys(provider, entry, frozenset({"type", "function"}), where)
+            function = _ingest_object(entry.get("function"), f"{where}.function")
+            _ingest_only_keys(provider, function, frozenset({"name", "description", "parameters", "strict"}), f"{where}.function")
+            if function.get("strict") is True:
+                # A per-tool strict flag has no canonical slot; dropping it
+                # would lose an enforcement the caller asked for.  `false` is
+                # the wire default and carries nothing.
+                raise _ingest_unsupported(provider, f"{where}.function.strict = true", "no per-tool strict slot (compat.strict_tools is a preset policy)")
+            kwargs: dict[str, Any] = {"name": _ingest_str(function.get("name"), f"{where}.function.name")}
+            if function.get("description") is not None:
+                kwargs["description"] = _ingest_str(function["description"], f"{where}.function.description")
+            if function.get("parameters") is not None:
+                kwargs["parameters"] = _ingest_object(function["parameters"], f"{where}.function.parameters")
+            tools.append(FunctionTool(**kwargs))
+        elif kind in _INGEST_GROQ_BUILTIN_INVERSE and compat.builtin_tools == "groq":
+            config = {k: v for k, v in entry.items() if k != "type"}
+            tools.append(BuiltinTool(name=_INGEST_GROQ_BUILTIN_INVERSE[kind], config=config or None))
+        else:
+            raise _ingest_unsupported(provider, f"{where} of type {kind!r}", "only function tools (and, on the groq preset, its server-executed tools) have a canonical form")
+    return tools

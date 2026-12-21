@@ -1,0 +1,38 @@
+def from_openai_message(
+    openai_message: ChatCompletionMessage, modalities: List[str]
+) -> ChatMessage:
+    """Convert openai message dict to generic message."""
+    role = openai_message.role
+    blocks: List[ContentBlock] = []
+
+    # Extract reasoning content if present. Many OpenAI-compatible providers
+    # use reasoning_content, while vLLM exposes the same trace as reasoning.
+    reasoning_content = get_openai_reasoning_content(openai_message)
+    if isinstance(reasoning_content, str) and reasoning_content:
+        blocks.append(ThinkingBlock(content=reasoning_content))
+
+    # NOTE: Azure OpenAI returns function calling messages without a content key
+    if "text" in modalities and openai_message.content:
+        blocks.append(TextBlock(text=openai_message.content or ""))
+
+    additional_kwargs: Dict[str, Any] = {}
+    if openai_message.tool_calls:
+        tool_calls: List[ChatCompletionMessageToolCall] = openai_message.tool_calls
+        for tool_call in tool_calls:
+            if tool_call.function:
+                blocks.append(
+                    ToolCallBlock(
+                        tool_call_id=tool_call.id,
+                        tool_name=tool_call.function.name or "",
+                        tool_kwargs=tool_call.function.arguments or {},
+                    )
+                )
+        additional_kwargs.update(tool_calls=tool_calls)
+
+    if openai_message.audio and "audio" in modalities:
+        reference_audio_id = openai_message.audio.id
+        audio_data = openai_message.audio.data
+        additional_kwargs["reference_audio_id"] = reference_audio_id
+        blocks.append(AudioBlock(audio=audio_data, format="mp3"))
+
+    return ChatMessage(role=role, blocks=blocks, additional_kwargs=additional_kwargs)

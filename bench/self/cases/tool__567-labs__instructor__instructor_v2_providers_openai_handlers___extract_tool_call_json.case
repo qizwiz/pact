@@ -1,0 +1,47 @@
+def _extract_tool_call_json(self, response: Any) -> str:
+    """Extract JSON from tool call response."""
+    choices = getattr(response, "choices", None)
+    if not choices:
+        raise ResponseParsingError(
+            "No choices in OpenAI response",
+            mode=str(self.mode.value),
+            raw_response=response,
+        )
+    message = choices[0].message
+    refusal = getattr(message, "refusal", None)
+    if refusal is not None:
+        raise AssertionError(f"Unable to generate a response due to {refusal}")
+
+    def _normalize_args(args: Any) -> str:
+        if args is None:
+            raise ResponseParsingError(
+                "Tool call arguments missing in response",
+                mode="TOOLS",
+                raw_response=response,
+            )
+        if isinstance(args, dict):
+            return json.dumps(args)
+        if isinstance(args, str):
+            return args
+        try:
+            return json.dumps(args)
+        except TypeError as exc:
+            raise ResponseParsingError(
+                "Tool call arguments must be JSON-serializable",
+                mode="TOOLS",
+                raw_response=response,
+            ) from exc
+
+    tool_calls = getattr(message, "tool_calls", None) or []
+    if tool_calls:
+        return _normalize_args(tool_calls[0].function.arguments)
+
+    function_call = getattr(message, "function_call", None)
+    if function_call is not None:
+        return _normalize_args(getattr(function_call, "arguments", None))
+
+    raise ResponseParsingError(
+        "No tool calls or function call found in response",
+        mode="TOOLS",
+        raw_response=response,
+    )

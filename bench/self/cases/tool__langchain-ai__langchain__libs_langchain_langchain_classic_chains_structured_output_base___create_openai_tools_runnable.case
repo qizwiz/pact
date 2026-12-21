@@ -1,0 +1,23 @@
+def _create_openai_tools_runnable(
+    tool: dict[str, Any] | type[BaseModel] | Callable,
+    llm: Runnable,
+    *,
+    prompt: BasePromptTemplate | None,
+    output_parser: BaseOutputParser | BaseGenerationOutputParser | None,
+    enforce_tool_usage: bool,
+    first_tool_only: bool,
+) -> Runnable:
+    oai_tool = convert_to_openai_tool(tool)
+    llm_kwargs: dict[str, Any] = {"tools": [oai_tool]}
+    if enforce_tool_usage:
+        llm_kwargs["tool_choice"] = {
+            "type": "function",
+            "function": {"name": oai_tool["function"]["name"]},
+        }
+    output_parser = output_parser or _get_openai_tool_output_parser(
+        tool,
+        first_tool_only=first_tool_only,
+    )
+    if prompt:
+        return prompt | llm.bind(**llm_kwargs) | output_parser
+    return llm.bind(**llm_kwargs) | output_parser

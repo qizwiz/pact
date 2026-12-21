@@ -1,0 +1,19 @@
+def _coerce_tool_call(tool_call: Any) -> ChatMessageToolCall:
+    if isinstance(tool_call, ChatMessageToolCall):
+        return tool_call
+
+    if isinstance(tool_call, dict):
+        tool_call_dict = tool_call
+    elif hasattr(tool_call, "model_dump"):
+        tool_call_dict = tool_call.model_dump()
+    elif hasattr(tool_call, "dict") and callable(tool_call.dict):
+        tool_call_dict = tool_call.dict()
+
+    return ChatMessageToolCall(
+        function=ChatMessageToolCallFunction(
+            arguments=tool_call_dict["function"]["arguments"],
+            name=tool_call_dict["function"]["name"],
+        ),
+        id=tool_call_dict["id"],
+        type=tool_call_dict["type"],
+    )

@@ -1,0 +1,41 @@
+def _ingest_tool_choice(provider: str, raw: Any, parallel: Any) -> ToolChoice | None:
+    """Inverse of OpenAIChatLM._tool_choice_payload plus parallel_tool_calls."""
+    mode: str | None = None
+    allowed: tuple[str, ...] = ()
+    if raw is not None:
+        if raw in ("none", "auto", "required"):
+            mode = str(raw)
+        elif isinstance(raw, dict):
+            kind = raw.get("type")
+            if kind == "function":
+                _ingest_only_keys(provider, raw, frozenset({"type", "function"}), "tool_choice")
+                function = _ingest_object(raw.get("function"), "tool_choice.function")
+                _ingest_only_keys(provider, function, frozenset({"name"}), "tool_choice.function")
+                mode, allowed = "required", (_ingest_str(function.get("name"), "tool_choice.function.name"),)
+            elif kind == "allowed_tools":
+                _ingest_only_keys(provider, raw, frozenset({"type", "allowed_tools"}), "tool_choice")
+                spec = _ingest_object(raw.get("allowed_tools"), "tool_choice.allowed_tools")
+                _ingest_only_keys(provider, spec, frozenset({"mode", "tools"}), "tool_choice.allowed_tools")
+                mode = _ingest_str(spec.get("mode"), "tool_choice.allowed_tools.mode")
+                entries = spec.get("tools")
+                if not isinstance(entries, list) or not entries:
+                    raise ValueError("tool_choice.allowed_tools.tools must be a non-empty array")
+                names: list[str] = []
+                for index, entry in enumerate(entries):
+                    entry = _ingest_object(entry, f"tool_choice.allowed_tools.tools[{index}]")
+                    if entry.get("type") != "function":
+                        raise _ingest_unsupported(provider, f"tool_choice.allowed_tools.tools[{index}] of type {entry.get('type')!r}", "only function tools can be allowed on this wire")
+                    function = _ingest_object(entry.get("function"), f"tool_choice.allowed_tools.tools[{index}].function")
+                    names.append(_ingest_str(function.get("name"), f"tool_choice.allowed_tools.tools[{index}].function.name"))
+                allowed = tuple(names)
+            elif kind == "custom":
+                raise _ingest_unsupported(provider, "tool_choice of type 'custom'", "custom tools have no canonical form")
+            else:
+                raise ValueError(f"tool_choice.type must be function or allowed_tools; got {kind!r}")
+        else:
+            raise ValueError("tool_choice must be none, auto, required, or an object")
+    if parallel is not None and not isinstance(parallel, bool):
+        raise TypeError("parallel_tool_calls must be a boolean")
+    if mode is None and parallel is None:
+        return None
+    return ToolChoice(mode=mode or "auto", allowed=allowed, parallel=parallel)

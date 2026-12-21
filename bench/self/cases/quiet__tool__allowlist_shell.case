@@ -1,0 +1,8 @@
+ALLOWED = {"ls", "pwd"}
+
+
+def run_tool(tool_call):
+    cmd = json.loads(tool_call.function.arguments)["command"]
+    if cmd not in ALLOWED:
+        return "refused"
+    return subprocess.run([cmd], capture_output=True).stdout

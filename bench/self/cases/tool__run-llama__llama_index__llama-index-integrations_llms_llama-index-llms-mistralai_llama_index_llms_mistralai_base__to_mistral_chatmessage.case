@@ -1,0 +1,54 @@
+def to_mistral_chatmessage(
+    messages: Sequence[ChatMessage],
+    models: MistralModels = mistral_models,
+) -> List["Messages"]:
+    new_messages = []
+    for m in messages:
+        unique_tool_calls = []
+        tool_calls_li = [
+            block for block in m.blocks if isinstance(block, ToolCallBlock)
+        ]
+        tool_calls = []
+        for tool_call_li in tool_calls_li:
+            tool_calls.append(
+                models.ToolCall(
+                    id=tool_call_li.tool_call_id,
+                    function=models.FunctionCall(
+                        name=tool_call_li.tool_name,
+                        arguments=tool_call_li.tool_kwargs,
+                    ),
+                )
+            )
+            unique_tool_calls.append(
+                (tool_call_li.tool_call_id, tool_call_li.tool_name)
+            )
+        # try with legacy tool calls for compatibility with older chat histories
+        if len(m.additional_kwargs.get("tool_calls", [])) > 0:
+            tcs = m.additional_kwargs.get("tool_calls", [])
+            for tc in tcs:
+                if (
+                    isinstance(tc, models.ToolCall)
+                    and (tc.id, tc.function.name) not in unique_tool_calls
+                ):
+                    tool_calls.append(tc)
+        chunks = to_mistral_chunks(m.blocks, models=models)
+        if m.role == MessageRole.USER:
+            new_messages.append(models.UserMessage(content=chunks))
+        elif m.role == MessageRole.ASSISTANT:
+            new_messages.append(
+                models.AssistantMessage(content=chunks, tool_calls=tool_calls)
+            )
+        elif m.role == MessageRole.SYSTEM:
+            new_messages.append(models.SystemMessage(content=chunks))
+        elif m.role == MessageRole.TOOL or m.role == MessageRole.FUNCTION:
+            new_messages.append(
+                models.ToolMessage(
+                    content=chunks,
+                    tool_call_id=m.additional_kwargs.get("tool_call_id"),
+                    name=m.additional_kwargs.get("name"),
+                )
+            )
+        else:
+            raise ValueError(f"Unsupported message role {m.role}")
+
+    return new_messages

@@ -1,0 +1,3655 @@
+async def _react_agent_stream_impl(
+    dialogue: ConversationVo,
+    tool_mode: str = "full",
+    attachment_ctx: Optional[SessionAttachmentContext] = None,
+    agent_task_holder: Optional[List["asyncio.Task[Any]"]] = None,
+    history_checkpoint: Optional[ReactHistoryCheckpoint] = None,
+) -> AsyncGenerator[str, None]:
+    """Core ReAct agent streaming logic.
+
+    Args:
+        dialogue: Conversation parameters (user input, model, ext_info, etc.).
+        tool_mode: "full" (default) — all tools (skills, shell, sql, html, code, kb...).
+                   "knowledge" — only knowledge base tools + todowrite + terminate,
+                   optimized for pure knowledge-chat scenarios.
+        attachment_ctx: Pre-resolved session attachment context for this turn.
+    """
+    from dbgpt.agent import AgentContext, AgentMemory, AgentMessage
+    from dbgpt.agent.claude_skill import get_registry, load_skills_from_dir
+    from dbgpt.agent.core.memory.gpts import (
+        DefaultGptsMessageMemory,
+        DefaultGptsPlansMemory,
+        GptsMemory,
+    )
+    from dbgpt.agent.expand.actions.react_action import Terminate
+    from dbgpt.agent.resource import ToolPack
+    from dbgpt.agent.resource.manage import get_resource_manager
+    from dbgpt.agent.util.llm.llm import LLMConfig, LLMStrategyType
+    from dbgpt.agent.util.react_parser import ReActOutputParser
+    from dbgpt.core import StorageConversation
+    from dbgpt.model.cluster.client import DefaultLLMClient
+    from dbgpt_serve.agent.agents.db_gpts_memory import MetaDbGptsMessageMemory
+    from dbgpt_serve.conversation.serve import Serve as ConversationServe
+
+    step = 0
+    user_input = dialogue.user_input
+    if not isinstance(user_input, str):
+        user_input = str(user_input or "")
+
+    file_paths: List[str] = []
+    file_path = None
+    uploaded_files: List[Dict[str, Any]] = []
+    knowledge_space = None
+    skill_name = None
+    creation_mode = None
+    database_name = None
+    dataset_id = None
+    dataset_replay_task_id = None
+    if dialogue.ext_info and isinstance(dialogue.ext_info, dict):
+        dataset_id = _parse_uploaded_dataset_id(dialogue.ext_info)
+        dataset_replay_task_id = _parse_dataset_replay_task_id(dialogue.ext_info)
+        skill_name = dialogue.ext_info.get("skill_name")
+        creation_mode = dialogue.ext_info.get("creation_mode")
+        # Support multiple field names for knowledge space
+        knowledge_space = (
+            dialogue.ext_info.get("knowledge_space")
+            or dialogue.ext_info.get("knowledge_space_name")
+            or dialogue.ext_info.get("knowledge_space_id")
+        )
+        database_name = dialogue.ext_info.get("database_name")
+
+    if dataset_id:
+        from .uploaded_dataset_registry import UploadedDatasetService
+
+        dataset = UploadedDatasetService().resolve_owned(
+            dataset_id,
+            dialogue.user_name or "",
+            dialogue.conv_uid,
+            replay_task_id=dataset_replay_task_id,
+        )
+        file_paths = dataset.file_paths
+        uploaded_files = dataset.public_dict()["files"]
+        database_name = dataset.database_name
+    else:
+        raw_file_paths = _parse_uploaded_file_paths(dialogue.ext_info)
+        if raw_file_paths:
+            from .uploaded_dataset_registry import validate_legacy_user_paths
+
+            file_paths = validate_legacy_user_paths(
+                raw_file_paths, dialogue.user_name or ""
+            )
+    file_path = file_paths[0] if file_paths else None
+
+    # A confirmation/revision/annotation may be resumed from task history after
+    # a page reload.  In that case the UI's transient data-source selection can
+    # be empty even though the authoritative Dashboard already records it.  Use
+    # only that owned record to restore the binding; never guess or switch to a
+    # different source.
+    normalized_user_input = user_input.casefold()
+    dashboard_continuation_turn = any(
+        marker in normalized_user_input for marker in DASHBOARD_AGENT_MARKERS
+    )
+    marker_dashboard_id = _dashboard_id_from_workflow_marker(user_input)
+    if marker_dashboard_id and not database_name:
+        try:
+            from .dashboard.service import DashboardService
+
+            marker_dashboard = DashboardService().get_dashboard(
+                marker_dashboard_id, dialogue.user_name
+            )
+            database_name = marker_dashboard.schema_payload.dashboard.data_source_id
+            logger.info(
+                "Restored dashboard data source '%s' from workflow marker '%s'",
+                database_name,
+                marker_dashboard_id,
+            )
+        except Exception:
+            # Keep ownership and existence private.  The bounded Dashboard tool
+            # will return the normal permission/not-found response if invoked.
+            logger.info(
+                "Could not restore a dashboard data source from workflow marker",
+                exc_info=True,
+            )
+
+    if (
+        not database_name
+        and not dashboard_continuation_turn
+        and (attachment_ctx is not None or file_paths)
+        and (
+            skill_name == DASHBOARD_BUILDER_SKILL_NAME
+            or _is_dashboard_workflow_request(user_input, creation_mode)
+        )
+    ):
+        from .dashboard.uploaded_source import prepare_dashboard_files
+
+        try:
+            prepared = await prepare_dashboard_files(
+                attachment_ctx=attachment_ctx,
+                legacy_paths=file_paths,
+                owner_id=dialogue.user_name,
+                conversation_id=dialogue.conv_uid,
+            )
+            database_name = prepared["database_name"]
+            dataset_id = prepared["dataset_id"]
+            uploaded_files = prepared["files"]
+        except (ValueError, OSError) as exc:
+            yield _sse_event({"type": "error", "error": str(exc)})
+            yield _sse_event({"type": "done"})
+            return
+
+    # Connector selection (Task C): only inject user-selected connectors.
+    connector_ids: List[str] = _parse_connector_ids(dialogue.ext_info)
+
+    def _has_code_graph(knowledge_space_id: str) -> bool:
+        """Check if the knowledge space has a built code graph index.
+
+        Used to conditionally expose codegraph tools (kb_codegraph_*) to the
+        agent. Returns True only when the graph meta record exists and has a
+        non-zero vertex count.
+        """
+        if not knowledge_space_id:
+            return False
+        try:
+            from dbgpt_serve.rag.models.code_graph_db import CodeGraphMetaDao
+            from dbgpt_serve.rag.tools.kb_file_tools import _resolve_space_name
+
+            space_name = _resolve_space_name(knowledge_space_id)
+            meta = CodeGraphMetaDao().get_by_knowledge_id(space_name)
+            return bool(meta and (meta.vertex_count or 0) > 0)
+        except Exception as e:
+            logger.warning(
+                f"Failed to check code graph status for {knowledge_space_id}: {e}"
+            )
+            return False
+
+    code_graph_available = (
+        _has_code_graph(knowledge_space) if knowledge_space else False
+    )
+
+    def build_step(title: str, detail: str, phase: str = None):
+        nonlocal step
+        step += 1
+        step_id = f"step-{step}"
+        event_data = {
+            "type": "step.start",
+            "step": step,
+            "id": step_id,
+            "title": title,
+            "detail": detail,
+        }
+        if phase:
+            event_data["phase"] = phase
+        return step_id, _sse_event(event_data)
+
+    def step_output(detail: str):
+        return _sse_event({"type": "step.output", "step": step, "detail": detail})
+
+    def step_chunk(step_id: str, output_type: str, content: Any):
+        return _sse_event(
+            {
+                "type": "step.chunk",
+                "id": step_id,
+                "output_type": output_type,
+                "content": content,
+            }
+        )
+
+    def step_done(step_id: str, status: str = "done"):
+        return _sse_event({"type": "step.done", "id": step_id, "status": status})
+
+    def step_meta(
+        step_id: str,
+        thought: Optional[str],
+        action: Optional[str],
+        action_input: Optional[str],
+        title: Optional[str] = None,
+        action_intention: Optional[str] = None,
+        action_reason: Optional[str] = None,
+        todo_meta: Optional[Dict[str, Any]] = None,
+    ):
+        payload = {
+            "type": "step.meta",
+            "id": step_id,
+            "thought": thought,
+            "action_intention": action_intention,
+            "action_reason": action_reason,
+            "action": action,
+            "action_input": action_input,
+            "title": title,
+        }
+        if todo_meta:
+            payload["todo_meta"] = todo_meta
+        return _sse_event(payload)
+
+    def chunk_text(text: str, max_len: int = 800) -> List[str]:
+        if not text:
+            return []
+        chunks: List[str] = []
+        start = 0
+        while start < len(text):
+            chunks.append(text[start : start + max_len])
+            start += max_len
+        return chunks
+
+    def emit_tool_chunks(step_id: str, content: Any) -> List[str]:
+        raw_chunks: List[str] = []
+        if content is None:
+            return raw_chunks
+        parsed = None
+        if isinstance(content, str):
+            try:
+                parsed = json.loads(content)
+            except Exception:
+                parsed = None
+        if isinstance(parsed, dict) and isinstance(parsed.get("chunks"), list):
+            for item in parsed["chunks"]:
+                if not isinstance(item, dict):
+                    continue
+                output_type = item.get("output_type") or "text"
+                payload = item.get("content")
+                if output_type in ["code", "markdown"] and isinstance(payload, str):
+                    # Send code and markdown as a single chunk — never split it.
+                    raw_chunks.append(step_chunk(step_id, output_type, payload))
+                elif output_type in ["text"] and isinstance(payload, str):
+                    for chunk in chunk_text(payload, max_len=800):
+                        raw_chunks.append(step_chunk(step_id, output_type, chunk))
+                else:
+                    raw_chunks.append(step_chunk(step_id, output_type, payload))
+            return raw_chunks
+        if isinstance(content, str) and content:
+            for chunk in chunk_text(content, max_len=800):
+                raw_chunks.append(step_chunk(step_id, "text", chunk))
+        return raw_chunks
+
+    def normalize_display_text(value: Optional[str]) -> Optional[str]:
+        """Normalize a model-provided display field."""
+        if not value:
+            return None
+
+        text = re.sub(r"\s+", " ", value).strip()
+        text = re.sub(
+            r"^(phase|status|状态|action\s+intention|action\s+reason)\s*:\s*",
+            "",
+            text,
+            flags=re.I,
+        ).strip()
+        text = text.strip(" .,:;，。；：")
+        if not text:
+            return None
+        return text
+
+    def summarize_thought(
+        thought: Optional[str], action: Optional[str] = None
+    ) -> Optional[str]:
+        """Fallback compressor when the model does not provide a short status."""
+        if not thought:
+            return None
+
+        text = re.sub(r"\s+", " ", thought).strip()
+        text = re.sub(r"^(thought|phase)\s*:\s*", "", text, flags=re.I).strip()
+        if not text:
+            return None
+
+        split_markers = [
+            r"\baction\b\s*:",
+            r"\bobservation\b\s*:",
+            r"\bphase\b\s*:",
+            r"\bnow i need to\b",
+            r"\bnext,?\b",
+            r"\bthen\b",
+            r"现在需要",
+            r"下一步",
+            r"接下来",
+            r"然后",
+        ]
+        marker_pattern = "|".join(split_markers)
+        text = re.split(marker_pattern, text, maxsplit=1, flags=re.I)[0].strip(
+            " .,:;，。；："
+        )
+
+        prefixes = [
+            "the user wants me to ",
+            "i need to ",
+            "i should ",
+            "let me ",
+            "i will ",
+            "现在我需要",
+            "我需要",
+            "接下来我需要",
+            "让我",
+            "现在开始",
+            "好的，",
+            "好，",
+        ]
+        lowered = text.lower()
+        for prefix in prefixes:
+            if lowered.startswith(prefix.lower()):
+                text = text[len(prefix) :].strip(" .,:;，。；：")
+                lowered = text.lower()
+                break
+
+        action_lower = canonical_tool((action or "").lower())
+        if action_lower == "sql_query":
+            return "正在查询数据库信息"
+        if action_lower == "code":
+            return "正在生成分析代码"
+        if action_lower == "html_interpreter":
+            return "正在生成并渲染 HTML 报告"
+        if action_lower == "todowrite":
+            return "正在更新任务计划"
+        if action_lower in {
+            "execute_skill_script",
+            "execute_skill_script_file",
+            "run_skill_script",
+        }:
+            return "正在执行分析脚本"
+
+        return text
+
+    skills_dir = DEFAULT_SKILLS_DIR
+    registry = get_registry()
+
+    # Step 1: Pre-load skills
+    load_skills_from_dir(skills_dir, recursive=True)
+    from .dashboard.gallery_templates import is_internal_dashboard_skill
+
+    all_skills = [
+        skill
+        for skill in registry.list_skills()
+        if not is_internal_dashboard_skill(skill.file_path)
+    ]
+
+    # Step 2: Get business tools from ResourceManager
+    rm = get_resource_manager(CFG.SYSTEM_APP)
+    business_tools: List[Any] = []
+    try:
+        # Get all registered tool resources from ResourceManager
+        tool_resources = rm._type_to_resources.get("tool", [])
+        for reg_resource in tool_resources:
+            if reg_resource.resource_instance is not None:
+                business_tools.append(reg_resource.resource_instance)
+    except Exception:
+        pass  # If no business tools, continue with empty list
+
+    # Step 3: Load knowledge space resource if specified in ext_info
+    knowledge_resources: List[Any] = []
+    knowledge_context = ""
+    wiki_available = False
+    if knowledge_space:
+        try:
+            from dbgpt_serve.agent.resource.knowledge import (
+                KnowledgeSpaceRetrieverResource,
+            )
+
+            knowledge_resource = KnowledgeSpaceRetrieverResource(
+                name=f"knowledge_space_{knowledge_space}",
+                space_name=knowledge_space,
+                top_k=4,
+                system_app=CFG.SYSTEM_APP,
+            )
+            knowledge_resources.append(knowledge_resource)
+            # resolve wiki visibility here (this block runs before the
+            # tool-assembly block where kb_tool_list is built)
+            from .tools.kb_tools import _wiki_enabled
+
+            wiki_available = _wiki_enabled(knowledge_space)
+            codegraph_tools_desc = (
+                """
+  - kb_codegraph_explore: Query code structure (classes, call chains, inheritance)
+  - kb_codegraph_call_chain: Trace who calls / is called by a function
+  - kb_codegraph_class_hierarchy: Trace class inheritance and implementations
+"""
+                if code_graph_available
+                else ""
+            )
+            wiki_tools_desc = (
+                """
+  - kb_wiki_search: Search this space's auto-generated LLM-Wiki pages (curated, synthesized knowledge)
+  - kb_wiki_read_page: Read one wiki page by slug (e.g. kb_wiki_read_page('index') for the catalog)
+  - kb_wiki_index: List the wiki catalog: folders and pages with one-line summaries"""
+                if wiki_available
+                else ""
+            )
+            knowledge_context = f"""
+## Knowledge Base
+- Knowledge space: {knowledge_resource.retriever_name or knowledge_space}
+- Description: {knowledge_resource.retriever_desc or "Knowledge retrieval available"}
+- Available tools:
+  - kb_ls: List files and directories in the knowledge base
+  - kb_glob: Search files by name or glob pattern
+  - kb_grep: Search file contents by keyword (prefer for exact matches)
+  - kb_cat: Read the content of a specific file
+  - semantic_search: Semantic search (use when kb_grep returns insufficient results){codegraph_tools_desc}{wiki_tools_desc}
+"""
+            logger.info(
+                f"Loaded knowledge space resource: {knowledge_space} "
+                f"(name: {knowledge_resource.retriever_name})"
+            )
+        except Exception as e:
+            logger.warning(f"Failed to load knowledge space resource: {e}", exc_info=e)
+            knowledge_context = f"""
+## Knowledge Base
+- Warning: Failed to load knowledge space '{knowledge_space}'. Error: {str(e)}
+"""
+
+    # Step 4: Load database connector if specified in ext_info
+    database_connector = None
+    database_context = ""
+    if database_name:
+        try:
+            local_db_manager = ConnectorManager.get_instance(CFG.SYSTEM_APP)
+            _require_database_access(
+                local_db_manager, database_name, dialogue.user_name
+            )
+            database_connector = await asyncio.to_thread(
+                local_db_manager.get_connector, database_name
+            )
+            table_names = list(
+                await asyncio.to_thread(database_connector.get_table_names)
+            )
+            table_info = await asyncio.to_thread(
+                database_connector.get_table_info_no_throw
+            )
+            index_info = []
+            for table_name in table_names:
+                try:
+                    indexes = await asyncio.to_thread(
+                        database_connector.get_indexes, table_name
+                    )
+                    index_info.append(f"{table_name}: {indexes}")
+                except Exception:
+                    index_info.append(f"{table_name}: index metadata unavailable")
+            database_context = f"""
+## 数据库信息
+- 数据库名: {database_name}
+- SQL 方言: {database_connector.dialect}
+- 可用表: {", ".join(table_names)}
+- 表结构:
+{table_info}
+- 现有索引:
+{chr(10).join(index_info)}
+- 使用 'sql_query' 工具执行 SQL 查询
+- **只允许 SELECT 查询，禁止 INSERT/UPDATE/DELETE/DROP/ALTER/TRUNCATE**
+"""
+            logger.info(
+                f"Loaded database connector: {database_name} "
+                f"(tables: {', '.join(table_names)})"
+            )
+        except PermissionError:
+            yield _sse_event(
+                AgentFinalAnswer(
+                    content="所选数据源不可用，请选择你有权限访问的数据源。"
+                ).to_sse_payload()
+            )
+            yield _sse_event({"type": "done"})
+            return
+        except Exception as e:
+            logger.warning(f"Failed to load database connector: {e}", exc_info=e)
+            database_context = f"""
+## 数据库
+- 警告: 加载数据库 '{database_name}' 失败。错误: {str(e)}
+"""
+
+    if database_connector is None and (
+        creation_mode == "dashboard"
+        or skill_name == DASHBOARD_BUILDER_SKILL_NAME
+        or (
+            not skill_name
+            and not dashboard_continuation_turn
+            and _is_dashboard_workflow_request(user_input)
+        )
+    ):
+        locale = str((dialogue.ext_info or {}).get("locale", "zh")).lower()
+        yield _sse_event(
+            AgentFinalAnswer(
+                content=(
+                    "Choose an available data source or upload a CSV/Excel file "
+                    "before generating a dashboard."
+                    if locale.startswith("en")
+                    else "请选择可用数据源或上传 CSV / Excel 文件，再生成看板。"
+                )
+            ).to_sse_payload()
+        )
+        yield _sse_event({"type": "done"})
+        return
+
+    if database_connector is not None:
+        database_context += """
+
+## Dashboard generation tools
+- The checked-in `dashboard-builder` Skill owns workflow order and stopping rules.
+- Registered Dashboard tools own persistence, validation, trial execution, and
+  revision safety. Their observations are authoritative.
+- The server injects the user-selected data source; tools cannot replace it.
+"""
+
+    requested_locale = (
+        str(dialogue.ext_info.get("locale", "")).lower()
+        if isinstance(dialogue.ext_info, dict)
+        else ""
+    )
+    if requested_locale.startswith("en"):
+        report_language = "en"
+    elif requested_locale.startswith("zh"):
+        report_language = "zh"
+    else:
+        report_language = "zh" if re.search(r"[\u3400-\u9fff]", user_input) else "en"
+    react_state: Dict[str, Any] = {
+        "financial_user_query": user_input,
+        "financial_other_source_selected": bool(
+            database_name or dataset_id or knowledge_space or connector_ids
+        ),
+        "_report_original_request": user_input,
+        "_report_language": report_language,
+        "skills_loaded": True,  # Skills are pre-loaded now
+        "matched": None,
+        "skill_prompt": None,
+        "file_path": file_path,
+        "_report_knowledge_space": knowledge_space,
+        "_report_knowledge_requested": bool(knowledge_space)
+        or bool(
+            re.search(r"知识库|knowledge\s+base|\bKB\b", user_input, re.IGNORECASE)
+        ),
+        "file_paths": file_paths,
+        "uploaded_files": uploaded_files,
+        "dataset_id": dataset_id,
+        # Carried into query artifacts so the edit & re-run endpoint can
+        # re-resolve the connector without guessing (gpts_conversations
+        # does not persist ext_info).
+        "database_name": database_name,
+    }
+    required_recommendation_count = _requested_recommendation_count(user_input)
+    if required_recommendation_count is not None:
+        react_state["_report_required_recommendation_count"] = (
+            required_recommendation_count
+        )
+
+    # Resolve plugin commands before selecting the workflow and its tools.
+    # /dashboard also works with terse metric requests without a dashboard keyword.
+    suite_binding = None
+    suite_reference = None
+    suite_binding_snapshot = None
+    try:
+        from dbgpt_app.openapi.api_v1.suite_binder import (
+            build_sop_block,
+            command_binding_event,
+            resolve_binding_for_turn,
+            suite_message_reference,
+        )
+
+        suite_binding = resolve_binding_for_turn(dialogue)
+        suite_reference = suite_message_reference(suite_binding, dialogue.ext_info)
+        from .tools.financial_tools import apply_financial_suite_context
+
+        apply_financial_suite_context(react_state, suite_binding)
+    except Exception:
+        logger.warning("suite binder failed; turn continues unbound", exc_info=True)
+
+    from .tools.financial_tools import financial_command_input_error
+
+    input_error = financial_command_input_error(
+        react_state.get("financial_suite_command"),
+        has_files=bool(file_paths or (attachment_ctx and attachment_ctx.manifests)),
+        language=report_language,
+    )
+    if input_error:
+        # A new analysis must never silently fall back to another company's report.
+        yield _sse_event(
+            {
+                **AgentFinalAnswer(content=input_error).to_sse_payload(),
+                "execution_status": "failed",
+                "error_code": "FINANCIAL_INPUT_REQUIRED",
+            }
+        )
+        yield _sse_event({"type": "done"})
+        return
+
+    # An authoritative Dashboard continuation marker always wins over a stale
+    # skill selection restored from task history.  Otherwise an annotation for
+    # a Walmart dashboard can be misrouted into a one-off Walmart report skill
+    # instead of loading and modifying the persisted Dashboard.
+    pre_matched_skill = None
+    if dashboard_continuation_turn or (
+        database_connector is not None
+        and (
+            creation_mode == "dashboard"
+            or _is_dashboard_workflow_request("", suite_binding=suite_binding)
+        )
+    ):
+        pre_matched_skill = registry.get_skill(DASHBOARD_BUILDER_SKILL_NAME)
+        if pre_matched_skill:
+            react_state["matched"] = pre_matched_skill
+            react_state["skill_prompt"] = pre_matched_skill.get_prompt()
+            logger.info(
+                "Selected Dashboard orchestration skill for explicit workflow: %s",
+                DASHBOARD_BUILDER_SKILL_NAME,
+            )
+        else:
+            logger.error(
+                "Dashboard workflow selected but skill '%s' is unavailable",
+                DASHBOARD_BUILDER_SKILL_NAME,
+            )
+    elif skill_name and creation_mode != "expert_suite":
+        pre_matched_skill = registry.get_skill(skill_name)
+        if not pre_matched_skill:
+            # Try case-insensitive match
+            for s in registry.list_skills():
+                if s.name.lower() == skill_name.lower():
+                    pre_matched_skill = registry.get_skill(s.name)
+                    break
+        if pre_matched_skill:
+            react_state["matched"] = pre_matched_skill
+            react_state["skill_prompt"] = pre_matched_skill.get_prompt()
+            logger.info(f"Pre-selected skill from ext_info: {skill_name}")
+    elif database_connector is not None and _is_dashboard_workflow_request(
+        user_input, creation_mode, suite_binding=suite_binding
+    ):
+        pre_matched_skill = registry.get_skill(DASHBOARD_BUILDER_SKILL_NAME)
+        if pre_matched_skill:
+            react_state["matched"] = pre_matched_skill
+            react_state["skill_prompt"] = pre_matched_skill.get_prompt()
+            logger.info(
+                "Auto-selected Dashboard orchestration skill: %s",
+                DASHBOARD_BUILDER_SKILL_NAME,
+            )
+        else:
+            logger.error(
+                "Dashboard request detected but skill '%s' is unavailable",
+                DASHBOARD_BUILDER_SKILL_NAME,
+            )
+
+    # Build skills_context based on whether skill is pre-selected
+    if pre_matched_skill:
+        # User specified a skill: show only the selected skill
+        skills_context = (
+            f"- {pre_matched_skill.metadata.name}: "
+            f"{pre_matched_skill.metadata.description}"
+        )
+    else:
+        # User did not specify a skill: show all available skills
+        skills_context = (
+            "\n".join([f"- {s.name}: {s.description}" for s in all_skills])
+            if all_skills
+            else "No skills available."
+        )
+
+    def _mentions_excel(text: str) -> bool:
+        lowered = text.lower()
+        keywords = [
+            "excel",
+            "xlsx",
+            "xls",
+            "spreadsheet",
+            "workbook",
+            "sheet",
+            "工作表",
+            "表格",
+            "电子表格",
+        ]
+        return any(keyword in lowered for keyword in keywords)
+
+    def _is_excel_skill(meta) -> bool:
+        name = (meta.name or "").lower()
+        desc = (meta.description or "").lower()
+        tags = [tag.lower() for tag in (meta.tags or [])]
+        return any(
+            token in name or token in desc or token in tags
+            for token in ["excel", "xlsx", "xls", "spreadsheet"]
+        )
+
+    @tool(
+        description="Select the most relevant skill based on user query from the "
+        "available skills list in system prompt."
+    )
+    def select_skill(query: str) -> str:
+        match_input = query or ""
+        if react_state.get("file_paths"):
+            match_input = f"{match_input} excel xlsx spreadsheet file"
+        matched = registry.match_skill(match_input)
+        if (
+            matched
+            and _is_excel_skill(matched.metadata)
+            and not (_mentions_excel(query) or react_state.get("file_paths"))
+        ):
+            matched = None
+        react_state["matched"] = matched
+        if matched:
+            detail = (
+                f"Matched: {matched.metadata.name} - {matched.metadata.description}"
+            )
+            return json.dumps(
+                {"chunks": [{"output_type": "text", "content": detail}]},
+                ensure_ascii=False,
+            )
+        return json.dumps(
+            {
+                "chunks": [
+                    {
+                        "output_type": "text",
+                        "content": "No skill matched; proceed without skill",
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        )
+
+    @tool(
+        description="Load skill content by skill name and file path. "
+        "Returns the SKILL.md content of the specified skill. "
+        '参数: {"skill_name": "技能名称", "file_path": "技能文件路径"}'
+    )
+    def load_skill(skill_name: str, file_path: str) -> str:
+        """Load the skill content (SKILL.md) by skill name and file path.
+
+        Args:
+            skill_name: The name of the skill to load.
+            file_path: The file path of the skill.
+        """
+        from dbgpt.agent.claude_skill import get_registry
+
+        # Try to get skill from registry
+        registry = get_registry()
+        matched = registry.get_skill(skill_name)
+
+        # If not found, try case-insensitive match
+        if not matched:
+            for s in registry.list_skills():
+                if s.name.lower() == skill_name.lower():
+                    matched = registry.get_skill(s.name)
+                    break
+
+        if not matched:
+            return json.dumps(
+                {
+                    "chunks": [
+                        {
+                            "output_type": "text",
+                            "content": f"Skill '{skill_name}' not found",
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+            )
+
+        # Update react_state for compatibility with existing logic
+        react_state["matched"] = matched
+        react_state["skill_prompt"] = matched.get_prompt()
+
+        # Build response content
+        chunks = [
+            {
+                "output_type": "text",
+                "content": f"Skill: {matched.metadata.name}",
+            },
+            {
+                "output_type": "text",
+                "content": f"File path: {file_path}",
+            },
+            {"output_type": "text", "content": "---"},
+        ]
+
+        # Add skill content/prompt
+        if matched.instructions:
+            chunks.append({"output_type": "markdown", "content": matched.instructions})
+        elif matched.prompt_template:
+            prompt_text = (
+                matched.prompt_template.template
+                if hasattr(matched.prompt_template, "template")
+                else str(matched.prompt_template)
+            )
+            chunks.append({"output_type": "markdown", "content": prompt_text})
+
+        return json.dumps({"chunks": chunks}, ensure_ascii=False)
+
+    @tool(description="Resolve required tools for the selected skill.")
+    def load_tools() -> str:
+        from dbgpt.agent.resource.base import AgentResource, ResourceType
+
+        matched = react_state.get("matched")
+        rm = get_resource_manager(CFG.SYSTEM_APP)
+        required_tools = matched.metadata.required_tools if matched else []
+        if not required_tools:
+            return json.dumps(
+                {
+                    "chunks": [
+                        {
+                            "output_type": "text",
+                            "content": "No required tools specified",
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+            )
+        loaded = []
+        failed = []
+        for tool_name in required_tools:
+            try:
+                rm.build_resource_by_type(
+                    ResourceType.Tool.value,
+                    AgentResource(type=ResourceType.Tool.value, value=tool_name),
+                )
+                loaded.append(tool_name)
+            except Exception as e:
+                failed.append(f"{tool_name} ({e})")
+        chunks = []
+        if loaded:
+            chunks.append(
+                {"output_type": "text", "content": f"Loaded: {', '.join(loaded)}"}
+            )
+        if failed:
+            chunks.append(
+                {"output_type": "text", "content": f"Failed: {', '.join(failed)}"}
+            )
+        return json.dumps({"chunks": chunks}, ensure_ascii=False)
+
+    @tool(description="Execute a tool by name with JSON args.")
+    async def execute_tool(tool_name: str, args: dict) -> str:
+        from dbgpt.agent.resource.base import AgentResource, ResourceType
+
+        try:
+            from dbgpt.agent.resource.connector.confirmation import (
+                _PENDING_CONFIRMATIONS,
+            )
+            from dbgpt.agent.resource.connector.manager import (
+                ConnectorManager as _ConnectorManager,
+            )
+
+            _cm = CFG.SYSTEM_APP.get_component(
+                "connector_manager", _ConnectorManager, default_component=None
+            )
+            if _cm is not None:
+                _interceptor = _cm.get_confirmation_interceptor()
+                _registry = _cm.get_confirmation_registry()
+                if _interceptor.should_confirm(tool_name, args):
+                    import asyncio as _asyncio
+                    import uuid as _uuid
+
+                    _confirm_id = str(_uuid.uuid4())
+                    _registry.register(_confirm_id)
+                    _PENDING_CONFIRMATIONS[_confirm_id] = {
+                        "confirm_id": _confirm_id,
+                        "tool_name": tool_name,
+                        "args_summary": _interceptor._summarize_args(args),
+                        "message": f"即将执行写操作 {tool_name}，是否确认？",
+                        "timeout": 300,
+                    }
+                    try:
+                        _approved = await _asyncio.wait_for(
+                            _registry.wait_for(_confirm_id), timeout=300
+                        )
+                    except _asyncio.TimeoutError:
+                        _approved = False
+                    finally:
+                        _PENDING_CONFIRMATIONS.pop(_confirm_id, None)
+                    if not _approved:
+                        return json.dumps(
+                            {
+                                "chunks": [
+                                    {
+                                        "output_type": "text",
+                                        "content": "用户拒绝了此操作，工具执行已取消。",
+                                    }
+                                ]
+                            },
+                            ensure_ascii=False,
+                        )
+        except Exception:
+            pass
+
+        rm = get_resource_manager(CFG.SYSTEM_APP)
+        try:
+            # Primary path: lookup via ResourceManager (lazy-registered business tools)
+            tool_resource = rm.build_resource_by_type(
+                ResourceType.Tool.value,
+                AgentResource(type=ResourceType.Tool.value, value=tool_name),
+            )
+            tool_pack = ToolPack([tool_resource])
+            result = await tool_pack.async_execute(resource_name=tool_name, **args)
+            return json.dumps(
+                {"chunks": [{"output_type": "text", "content": str(result)}]},
+                ensure_ascii=False,
+            )
+        except Exception as primary_exc:
+            # Fallback: if ResourceManager doesn't have the tool, try
+            # ConnectorManager active packs.  This handles the case where LLM
+            # mistakenly routes an MCP connector tool through execute_tool
+            # instead of calling it directly.
+            try:
+                from dbgpt.agent.resource.connector.manager import (
+                    ConnectorManager as _ConnectorManager,
+                )
+
+                _cm = CFG.SYSTEM_APP.get_component(
+                    "connector_manager",
+                    _ConnectorManager,
+                    default_component=None,
+                )
+                if _cm is not None:
+                    for _cid, _pack in _cm._active_packs.items():
+                        if tool_name in _pack._resources:
+                            result = await _pack.async_execute(
+                                resource_name=tool_name, **args
+                            )
+                            logger.info(
+                                "execute_tool dispatched '%s' via "
+                                "ConnectorManager fallback (connector=%s). "
+                                "Prefer direct Action call for connector "
+                                "tools.",
+                                tool_name,
+                                _cid,
+                            )
+                            return json.dumps(
+                                {
+                                    "chunks": [
+                                        {
+                                            "output_type": "text",
+                                            "content": str(result),
+                                        }
+                                    ]
+                                },
+                                ensure_ascii=False,
+                            )
+            except Exception as fallback_exc:
+                logger.warning(
+                    "execute_tool fallback to ConnectorManager failed for '%s': %s",
+                    tool_name,
+                    fallback_exc,
+                )
+                # When fallback found the tool but execution failed, surface
+                # that error to the LLM (more actionable than the
+                # ResourceManager primary error)
+                return json.dumps(
+                    {
+                        "chunks": [
+                            {
+                                "output_type": "text",
+                                "content": (
+                                    f"Tool execute failed: {fallback_exc} "
+                                    f"(primary lookup error: {primary_exc})"
+                                ),
+                            }
+                        ]
+                    },
+                    ensure_ascii=False,
+                )
+            # Both lookups returned None — primary path's tool-not-found error wins
+            return json.dumps(
+                {
+                    "chunks": [
+                        {
+                            "output_type": "text",
+                            "content": f"Tool execute failed: {primary_exc}",
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+            )
+
+    @tool(
+        description="Retrieve relevant information from the knowledge base. "
+        "Use this tool when the user question involves content that may be "
+        'in the knowledge base. Parameters: {{"query": "search query"}}'
+    )
+    async def knowledge_retrieve(query: str) -> str:
+        if not knowledge_resources:
+            return json.dumps(
+                {
+                    "chunks": [
+                        {
+                            "output_type": "text",
+                            "content": "No knowledge base available",
+                        }
+                    ]
+                },
+                ensure_ascii=False,
+            )
+
+    # ── Import built-in tools from tools/ directory ──
+    from dbgpt_app.openapi.api_v1.tools import (
+        make_code_interpreter,
+        make_dashboard_planner_tools,
+        make_execute_analysis,
+        make_execute_skill_script_file,
+        make_execute_tool,
+        make_html_interpreter,
+        make_kb_tools,
+        make_knowledge_retrieve,
+        make_load_file,
+        make_load_skill,
+        make_load_tools,
+        make_question,
+        make_read_file,
+        make_semantic_tools,
+        make_shell_interpreter,
+        make_sql_query,
+        make_todowrite,
+    )
+    # ── Build tool instances via factory functions ──────────────────────────
+    # (Inline @tool definitions have been moved to tools/ directory.)
+    # Local helper aliases used by the SSE loop are defined below.
+
+    # ── Stream queue (created early so question tool can use it) ────────
+    stream_queue: asyncio.Queue = asyncio.Queue()
+
+    active_react_round = 1
+
+    async def stream_callback(event_type: str, payload: Dict[str, Any]) -> None:
+        nonlocal active_react_round
+        if event_type in {"thinking", "thinking_chunk"} and payload.get("round"):
+            active_react_round = int(payload["round"])
+        if event_type in {"financial.execution", "financial.progress"}:
+            payload = {**payload, "round": active_react_round}
+        await stream_queue.put({"type": event_type, **payload})
+
+    # ── Build tool instances from tools/ directory ───────────────────────
+    _todo_list: List[Dict[str, str]] = []
+    # Reuse one visible plan card across all todowrite updates in this round.
+    # The mutable single-item list acts as a closure cell.
+    _todo_step_holder: List[str] = []
+    load_skill_tool = make_load_skill(react_state)
+    load_file_tool = make_load_file(react_state)
+    execute_analysis_tool = make_execute_analysis(react_state)
+    load_tools_tool = make_load_tools(react_state)
+    execute_tool_tool = make_execute_tool(react_state)
+    # Knowledge tools: use kb_tools (kb_ls, kb_glob, kb_grep, kb_cat, semantic_search)
+    # when a knowledge space is connected, otherwise fall back to knowledge_retrieve
+    wiki_available = False
+    if knowledge_space:
+        kb_tool_list = make_kb_tools(knowledge_space, react_state)
+        # Filter out codegraph tools when the space has no built code graph,
+        # so the agent never sees tools it cannot use successfully.
+        # @tool decorator wraps the function; the tool name lives on `._tool.name`
+        # (and `.__name__` via functools.wraps).
+        if not code_graph_available:
+            kb_tool_list = [
+                t
+                for t in kb_tool_list
+                if not getattr(getattr(t, "_tool", t), "name", "").startswith(
+                    "kb_codegraph"
+                )
+            ]
+    else:
+        # No knowledge space connected — use legacy knowledge_retrieve (no-op without resources)
+        kb_tool_list = [make_knowledge_retrieve(react_state, knowledge_resources)]
+    wiki_available = any(
+        getattr(getattr(t, "_tool", t), "name", "").startswith("kb_wiki_")
+        for t in kb_tool_list
+    )
+    semantic_tool_list = (
+        make_semantic_tools(database_name) if database_connector is not None else []
+    )
+    dashboard_skill_selected = bool(
+        pre_matched_skill
+        and pre_matched_skill.metadata.name == DASHBOARD_BUILDER_SKILL_NAME
+    )
+    dashboard_agent_mode = dashboard_continuation_turn or (
+        database_connector is not None
+        and (
+            dashboard_skill_selected
+            or _is_dashboard_workflow_request(
+                user_input, creation_mode, suite_binding=suite_binding
+            )
+        )
+    )
+    from .dashboard.temporal_discovery import dashboard_temporal_context
+
+    # Rehydrate source facts even when confirmation history was compressed.
+    # This is discovery evidence, not a new semantic SQL rejection condition.
+    database_context += await dashboard_temporal_context(
+        database_connector, enabled=dashboard_agent_mode, user_input=user_input
+    )
+    dashboard_non_discovery_turn = dashboard_continuation_turn
+    dashboard_sql_query_limit = (
+        (0 if dashboard_non_discovery_turn else 8) if dashboard_agent_mode else None
+    )
+    sql_query_tool = make_sql_query(
+        react_state,
+        database_connector,
+        max_calls=dashboard_sql_query_limit,
+    )
+    code_tool = make_code_interpreter(react_state)
+    bash_tool = make_shell_interpreter(react_state)
+    html_interpreter_tool = make_html_interpreter(react_state, DEFAULT_SKILLS_DIR)
+    todowrite_tool = make_todowrite(_todo_list, stream_callback)
+    question_tool = make_question(react_state, stream_callback)
+    dashboard_planner_tools = make_dashboard_planner_tools(
+        react_state=react_state,
+        database_connector=database_connector,
+        database_name=database_name,
+        owner_id=dialogue.user_name,
+        user_prompt=user_input,
+        model_name=dialogue.model_name,
+        stream_callback=stream_callback,
+        gallery_template=(dialogue.ext_info or {}).get("dashboard_template"),
+    )
+    from .dashboard.confirmation import (
+        DashboardConfirmationAgent,
+        generation_failure,
+        generation_start_event,
+        query_batch_size,
+        run_bounded_generation,
+    )
+
+    if database_connector is not None or dashboard_continuation_turn:
+        business_tools.extend(dashboard_planner_tools)
+    # read_file lets the agent read back persisted tool results / snapshots
+    # from disk when a <persisted-output> block references a file path.
+    read_file_tool = make_read_file(react_state)
+    # Keep local aliases for backward compatibility (SSE loop references these names)
+    execute_skill_script_file_tool = make_execute_skill_script_file(react_state)
+    from dbgpt_app.openapi.api_v1.tools.financial_tools import (
+        FINANCIAL_MAX_STEPS,
+        finalize_financial_answer,
+        financial_completion_error,
+        make_financial_tools,
+    )
+
+    financial_enabled = (
+        suite_binding is not None and suite_binding.name == "financial-analysis"
+    )
+    financial_tools = (
+        make_financial_tools(react_state, stream_callback=stream_callback)
+        if financial_enabled
+        else []
+    )
+
+    _todo_action_history: Dict[int, List[str]] = {}
+
+    def _active_todo_index() -> Optional[int]:
+        for idx, item in enumerate(_todo_list):
+            if item.get("status") == "in_progress":
+                return idx
+        return None
+
+    def _normalize_text(value: Optional[str]) -> str:
+        return (value or "").strip().lower()
+
+    def _is_report_like(text: str) -> bool:
+        keywords = [
+            "report",
+            "html",
+            "dashboard",
+            "visual",
+            "visualization",
+            "图表",
+            "报告",
+            "报表",
+            "可视化",
+            "渲染",
+            "展示",
+        ]
+        return any(keyword in text for keyword in keywords)
+
+    def should_advance_todo(
+        action_name: Optional[str],
+        thought: Optional[str] = None,
+        observation_text: Optional[str] = None,
+    ) -> bool:
+        """Heuristically decide whether the current todo is actually complete."""
+        if not _todo_list:
+            return False
+
+        active_idx = _active_todo_index()
+        if active_idx is None:
+            return False
+
+        action_lower = canonical_tool(_normalize_text(action_name))
+        thought_lower = _normalize_text(thought)
+        observation_lower = _normalize_text(observation_text)
+        current_todo = _normalize_text(_todo_list[active_idx].get("content"))
+        next_todo = (
+            _normalize_text(_todo_list[active_idx + 1].get("content"))
+            if active_idx + 1 < len(_todo_list)
+            else ""
+        )
+
+        history = _todo_action_history.setdefault(active_idx, [])
+        if action_lower:
+            history.append(action_lower)
+
+        transition_markers = [
+            "next step",
+            "now i need",
+            "now i should",
+            "now let me",
+            "现在需要",
+            "下一步",
+            "接下来",
+            "然后",
+            "接着",
+            "接下来我将",
+        ]
+        if next_todo and any(marker in thought_lower for marker in transition_markers):
+            if any(token and token in thought_lower for token in next_todo.split()):
+                return True
+
+        if action_lower == "html_interpreter":
+            return True
+
+        if action_lower in {
+            "load_skill",
+            "execute_skill_script",
+            "execute_skill_script_file",
+            "run_skill_script",
+        }:
+            if next_todo and next_todo in thought_lower:
+                return True
+            if _is_report_like(next_todo) and _is_report_like(thought_lower):
+                return True
+
+        if action_lower == "sql_query":
+            sql_calls = sum(1 for item in history if item == "sql_query")
+            if sql_calls < 3:
+                return False
+
+            if next_todo and any(
+                token and token in thought_lower for token in next_todo.split()
+            ):
+                return True
+
+            if _is_report_like(next_todo) and (
+                "summary" in thought_lower
+                or "summarize" in thought_lower
+                or "整理" in thought_lower
+                or "汇总" in thought_lower
+                or "报告" in thought_lower
+            ):
+                return True
+
+            if current_todo and not _is_report_like(current_todo):
+                completion_markers = [
+                    "enough information",
+                    "collected enough",
+                    "gathered enough",
+                    "completed metadata",
+                    "obtained the overview",
+                    "获取了足够",
+                    "已经获取了足够",
+                    "已完成",
+                    "已获取",
+                    "整理一下",
+                ]
+                if any(marker in thought_lower for marker in completion_markers):
+                    return True
+
+            return False
+
+        if action_lower in {"code", "execute_tool", "bash"}:
+            if _is_report_like(current_todo):
+                return False
+            if next_todo and any(
+                token and token in thought_lower for token in next_todo.split()
+            ):
+                return True
+            if observation_lower and _is_report_like(observation_lower):
+                return True
+
+        return False
+
+    def advance_todo_list() -> Optional[List[Dict[str, str]]]:
+        """Advance one todo when the current task appears substantively complete."""
+        if not _todo_list:
+            return None
+
+        changed = False
+        active_idx = _active_todo_index()
+
+        if active_idx is not None:
+            _todo_list[active_idx]["status"] = "completed"
+            changed = True
+            _todo_action_history.pop(active_idx, None)
+            for next_item in _todo_list[active_idx + 1 :]:
+                if next_item.get("status") == "pending":
+                    next_item["status"] = "in_progress"
+                    _todo_action_history.pop(active_idx + 1, None)
+                    break
+        else:
+            for item in _todo_list:
+                if item.get("status") == "pending":
+                    item["status"] = "in_progress"
+                    changed = True
+                    break
+
+        return list(_todo_list) if changed else None
+
+    llm_client = DefaultLLMClient(
+        CFG.SYSTEM_APP.get_component(
+            ComponentType.WORKER_MANAGER_FACTORY, WorkerManagerFactory
+        ).create(),
+        auto_convert_message=True,
+    )
+    if dialogue.model_name:
+        llm_config = LLMConfig(
+            llm_client=llm_client,
+            llm_strategy=LLMStrategyType.Priority,
+            strategy_context=json.dumps([dialogue.model_name]),
+        )
+    else:
+        llm_config = LLMConfig(llm_client=llm_client)
+
+    conv_id = dialogue.conv_uid or str(uuid.uuid4())
+    react_state["conv_id"] = conv_id
+    react_state["owner_id"] = dialogue.user_name
+    react_state["model_name"] = dialogue.model_name
+    # Trusted runtime client, never a tool argument or prompt payload.
+    react_state["financial_llm_client"] = llm_client
+    artifact_sink: Optional[InMemoryArtifactSink] = None
+    try:
+        from .tools.report_repair import (
+            is_report_resume_request,
+            record_report_invocation_failure,
+            restore_report_checkpoint,
+        )
+
+        react_state["_report_invalid_call_handler"] = lambda raw_call, reason: (
+            record_report_invocation_failure(react_state, raw_call, reason)
+        )
+
+        report_resume_requested = is_report_resume_request(user_input)
+        if report_resume_requested:
+            try:
+                artifact_sink = await asyncio.to_thread(
+                    restore_report_checkpoint,
+                    conv_id,
+                    react_state,
+                    include_completed=True,
+                )
+            except (OSError, ValueError, KeyError):
+                logger.exception("Unable to restore pending report checkpoint")
+                react_state["_report_checkpoint_restore_failed"] = True
+                raise ValueError(
+                    "REPORT_CHECKPOINT_INVALID: saved report recovery failed; keep completed artifacts and report this error"
+                )
+            if react_state.get("_report_required_recommendation_count") is None:
+                react_state["_report_required_recommendation_count"] = (
+                    _requested_recommendation_count(
+                        react_state.get("_report_original_request") or ""
+                    )
+                )
+            if not requested_locale.startswith(("en", "zh")):
+                original_request = react_state.get("_report_original_request") or ""
+                react_state["_report_language"] = (
+                    "zh" if re.search(r"[\u3400-\u9fff]", original_request) else "en"
+                )
+        from .tools.evidence_catalog import (
+            EvidenceCatalog,
+            SessionArtifactSink,
+            catalog_path,
+        )
+
+        context = (
+            artifact_sink.context
+            if artifact_sink is not None
+            else ArtifactCaptureContext(
+                conv_uid=conv_id,
+                run_id=f"turn-{uuid.uuid4().hex}",
+            )
+        )
+        try:
+            catalog = EvidenceCatalog(
+                catalog_path(), owner_id=str(dialogue.user_name or "anonymous")
+            )
+            session_sink = SessionArtifactSink(
+                context, catalog, include_prior=report_resume_requested
+            )
+            if artifact_sink is not None:
+                for restored in artifact_sink.snapshot():
+                    session_sink.restore_artifact(restored)
+            artifact_sink = session_sink
+        except (OSError, sqlite3.Error):
+            logger.warning(
+                "Session evidence catalog unavailable; using run capture",
+                exc_info=True,
+            )
+            artifact_sink = artifact_sink or InMemoryArtifactSink(context)
+        # Kept in per-turn state for PR5a assembly after the agent task completes.
+        # It is never included in prompts, SSE events, or conversation history.
+        react_state["_report_artifact_sink"] = artifact_sink
+    except ValueError:
+        if react_state.get("_report_checkpoint_restore_failed"):
+            raise
+        # Evidence capture is observational and must not break a legacy turn
+        # whose conversation identifier predates the persistence contract.
+        logger.warning("Report artifact capture disabled for this turn", exc_info=True)
+    if attachment_ctx is not None:
+        # Public manifests for runtime tools plus the internal primary
+        # materialized path / files_json mapping (execution-only values —
+        # never written to prompts, logs or history).
+        react_state.update(react_state_patch(attachment_ctx))
+    # Public per-turn snapshot of input files for the persisted history
+    # payload (v2). Only public metadata — never server paths, storage URIs,
+    # owner ids, hashes or inspection bodies. Later turns resolve files
+    # fresh from the registry; old payloads are never scanned for files.
+    input_files_snapshot = build_input_files_v2(
+        attachment_ctx.manifests if attachment_ctx is not None else ()
+    )
+    if react_state.get("dashboard_confirmation_contract"):
+        # The persisted plan and this run's staged queries are authoritative.
+        # Previous failed tool observations must not masquerade as candidates
+        # available in a new generation run. The normal conversation storage
+        # still persists final answers, steps and dashboard references below.
+        gpt_memory = GptsMemory(
+            plans_memory=DefaultGptsPlansMemory(),
+            message_memory=DefaultGptsMessageMemory(),
+        )
+        gpt_memory.init(conv_id, enable_vis_message=False, publish_messages=False)
+    elif conv_id in REACT_AGENT_MEMORY_CACHE:
+        gpt_memory = REACT_AGENT_MEMORY_CACHE[conv_id]
+    else:
+        gpt_memory = GptsMemory(
+            plans_memory=DefaultGptsPlansMemory(),
+            message_memory=MetaDbGptsMessageMemory(),
+        )
+        gpt_memory.init(conv_id, enable_vis_message=False, publish_messages=False)
+        REACT_AGENT_MEMORY_CACHE[conv_id] = gpt_memory
+    agent_memory = AgentMemory(gpts_memory=gpt_memory)
+
+    conv_serve = ConversationServe.get_instance(CFG.SYSTEM_APP)
+    storage_conv = StorageConversation(
+        conv_uid=conv_id,
+        chat_mode=dialogue.chat_mode or "chat_react_agent",
+        user_name=dialogue.user_name,
+        sys_code=dialogue.sys_code,
+        summary=dialogue.user_input,
+        app_code=dialogue.app_code,
+        conv_storage=conv_serve.conv_storage,
+        message_storage=conv_serve.message_storage,
+    )
+    storage_conv.save_to_storage()
+    storage_conv.start_new_round()
+    # Load the full conversation history (user question + agent final answer)
+    # before appending the current round, then pass it as historical_dialogues
+    # so multi-turn follow-ups see the previous Q&A (mirrors hermes'
+    # conversation_history passed into the loop).
+    historical_dialogues: List[AgentMessage] = []
+    # A recovery checkpoint already carries the original objective and real
+    # artifacts. Old failed replies add stale errors and repeated reasoning.
+    history_messages = (
+        []
+        if react_state.get("_report_checkpoint_path")
+        else storage_conv.get_history_message()
+    )
+    for _msg in history_messages:
+        if _msg.type == "human":
+            historical_dialogues.append(AgentMessage(content=_msg.content))
+        elif _msg.type == "ai":
+            historical_dialogues.append(AgentMessage(content=_msg.content))
+        elif _msg.type == "view":
+            # view 消息存的是 history_payload(JSON)，提取 final_content 作为 AI 回答
+            _content = _msg.content
+            try:
+                _payload = (
+                    json.loads(_content) if isinstance(_content, str) else _content
+                )
+                if isinstance(_payload, dict):
+                    _content = _payload.get("final_content") or ""
+            except Exception:
+                pass
+            if _content:
+                historical_dialogues.append(AgentMessage(content=_content))
+    storage_conv.add_user_message(user_input)
+    if history_checkpoint is not None:
+        history_checkpoint.bind(
+            storage_conv,
+            lambda status: _build_react_history_payload(
+                final_content="任务执行已中断，可继续任务。"
+                if status == "interrupted"
+                else "",
+                steps=[],
+                task_plan=[],
+                generated_images=[],
+                sub_agents=[],
+                input_files=input_files_snapshot,
+                execution_status=status,
+            ),
+        )
+        history_checkpoint.flush(force=True)
+    if react_state.get("dashboard_confirmation_error"):
+        confirmation_error = react_state["dashboard_confirmation_error"]
+        yield _sse_event(
+            {
+                "type": "dashboard.generation.failed",
+                "dashboard_id": marker_dashboard_id,
+                "message": confirmation_error,
+            }
+        )
+        for terminal_event in _react_terminal_events(
+            storage_conv,
+            json.dumps(
+                {
+                    "version": 1,
+                    "type": "react-agent",
+                    "steps": [],
+                    "final_content": confirmation_error,
+                },
+                ensure_ascii=False,
+            ),
+            AgentFinalAnswer(content=confirmation_error),
+            history_checkpoint,
+        ):
+            yield terminal_event
+        return
+    generation_event = generation_start_event(react_state)
+    if generation_event:
+        yield _sse_event(generation_event)
+    context_budget = await _load_context_budget_config(
+        llm_client=llm_client,
+        model_name=dialogue.model_name,
+        max_new_tokens=_agentic_max_new_tokens(dialogue.max_new_tokens),
+    )
+    context = AgentContext(
+        conv_id=conv_id,
+        gpts_app_code="react_agent",
+        gpts_app_name="ReAct",
+        language=react_state["_report_language"],
+        temperature=dialogue.temperature or 0.2,
+        enable_context_management=True,
+        enable_native_function_calling=True,
+        max_new_tokens=context_budget.max_output_tokens,
+    )
+
+    # file_ids requests use the public manifest block; legacy file_path and
+    # pure-text requests keep their existing wording byte-for-byte.
+    file_context = build_file_context(attachment_ctx, file_path)
+    if file_paths and attachment_ctx is None:
+        uploaded_file_list = "\n".join(
+            f"  {index}. {path}" for index, path in enumerate(file_paths, start=1)
+        )
+        file_context = f"""
+## User Uploaded Tabular Dataset
+- Files in this upload group:
+{uploaded_file_list}
+- The server has registered the group as one SQLite data source when a
+  database name is present above. Prefer the SQL tools for repeatable analysis.
+- Treat `__dbgpt_relationship_candidates` only as relationship hints. Before
+  joining, verify grain, key uniqueness, distinct-key overlap, unmatched rows,
+  and one-to-many fan-out. Never concatenate unrelated tables merely because
+  their columns look similar.
+"""
+
+    skill_prompt_context = ""
+    execution_instruction = ""
+    if pre_matched_skill and react_state.get("skill_prompt"):
+        skill_template = react_state["skill_prompt"]
+        skill_text = (
+            skill_template.template
+            if hasattr(skill_template, "template")
+            else str(skill_template)
+        )
+        if pre_matched_skill.metadata.name == DASHBOARD_BUILDER_SKILL_NAME:
+            from .dashboard.skill_context import (
+                confirmed_skill_instructions,
+                planning_skill_instructions,
+            )
+
+            if react_state.get("dashboard_confirmation_contract"):
+                skill_text = confirmed_skill_instructions(skill_text)
+            elif not dashboard_continuation_turn:
+                skill_text = planning_skill_instructions(skill_text)
+        skill_prompt_context = f"""
+## 已加载技能指令（{pre_matched_skill.metadata.name}）
+以下是用户选择的技能在当前阶段的指令，请严格按照这些指令进行操作：
+
+{skill_text}
+"""
+        execution_instruction = f"""
+## 执行要求
+1. 用户已明确选择技能：{pre_matched_skill.metadata.name}
+2. 你必须严格按照上述技能指令的步骤执行
+3. 阅读技能指令，理解每一步需要调用的工具
+4. 按顺序执行工具调用，完成技能目标
+"""
+
+    if react_state.get("dashboard_gallery_context"):
+        gallery_context = react_state["dashboard_gallery_context"]
+        if react_state.get("dashboard_confirmation_contract"):
+            from .dashboard.skill_context import confirmed_gallery_context
+
+            gallery_context = confirmed_gallery_context(gallery_context)
+        skill_prompt_context += (
+            "\n## Loaded internal dashboard-design skill\n"
+            + json.dumps(gallery_context, ensure_ascii=False)
+        )
+
+    # Check if skill is pre-selected to use simplified prompt
+    is_skill_mode = pre_matched_skill is not None
+    _skill_name = pre_matched_skill.metadata.name if pre_matched_skill else "skill"
+
+    # Inject connector tools — only the ones the user explicitly selected.
+    connector_tool_extras: List[Any] = []
+    _connector_manager = None
+    try:
+        from dbgpt.agent.resource.connector.manager import (
+            ConnectorManager as _ConnectorManager,
+        )
+
+        _connector_manager = CFG.SYSTEM_APP.get_component(
+            "connector_manager", _ConnectorManager, default_component=None
+        )
+        if _connector_manager is not None and connector_ids:
+            connector_tool_extras, _missing = _select_connector_tools(
+                connector_ids, _connector_manager
+            )
+            for _mid in _missing:
+                logger.warning(
+                    "_react_agent_stream: connector_id %s not active, skipping",
+                    _mid,
+                )
+            if connector_tool_extras:
+                logger.info(
+                    "_react_agent_stream: injected %d connector tool pack(s) "
+                    "(selected: %d)",
+                    len(connector_tool_extras),
+                    len(connector_ids),
+                )
+    except Exception:
+        pass  # graceful degradation — connector tools are optional
+
+    # Parallel sub-agent dispatch is exposed only in the full-tool branch
+    # below. It shares the main stream queue so child lifecycle events and
+    # question events use the same ordered SSE channel.
+    _max_parallel_subagents = 3
+    try:
+        _app_cfg = CFG.SYSTEM_APP.config.configs.get("app_config")
+        _web_cfg = getattr(getattr(_app_cfg, "service", None), "web", None)
+        _agent_ctx = getattr(_web_cfg, "agent_context", None)
+        _cfg_val = getattr(_agent_ctx, "max_parallel_subagents", None)
+        if isinstance(_cfg_val, int) and _cfg_val > 0:
+            _max_parallel_subagents = _cfg_val
+    except Exception:
+        logger.debug("Failed to read max_parallel_subagents; using default 3")
+
+    async def _emit_subagent_event(payload: Dict[str, Any]) -> None:
+        await stream_queue.put(payload)
+
+    dispatch_parallel_tasks = make_dispatch_tool(
+        parent_conv_id=conv_id,
+        language=react_state["_report_language"],
+        llm_client=llm_client,
+        sub_model_name=dialogue.model_name,
+        database_connector=database_connector,
+        database_name=database_name,
+        database_context=database_context,
+        knowledge_resources=knowledge_resources,
+        connector_tool_extras=connector_tool_extras,
+        connector_manager=_connector_manager,
+        emit_event=_emit_subagent_event,
+        max_parallel=_max_parallel_subagents,
+    )
+
+    native_response_format = """## Native tool calls
+Use the supplied function definitions and complete JSON arguments for actions.
+Use intention/thought for a brief description of the next step.
+Execute the next needed function, then use its actual result to continue.
+For report repairs, each renderer result replaces the previous error list.
+Once a patch is accepted, do not submit it again. Fix the latest reported targets.
+When all requested deliverables are complete, call terminate with output.
+"""
+    if react_state["_report_language"] == "en":
+        language_instruction = (
+            "The user's interface and question are English. Write ALL user-visible "
+            "text in English: intention, thought, todo items, step titles, status "
+            "messages, and the final answer. Do not switch to Chinese because tool "
+            "outputs or knowledge-base text are Chinese. Keep SQL identifiers, field "
+            "names, and quoted source text unchanged."
+        )
+    else:
+        language_instruction = (
+            "Please always response in the same language as the user's input language."
+        )
+
+    if is_skill_mode:
+        # Simplified prompt for skill mode - only skill-related tools +
+        # html_interpreter
+        workflow_prompt = f"""
+You are the DB-GPT intelligent assistant, executing the skill task selected by the user.
+{language_instruction}
+
+## Autonomous Decision Principles
+1. Strictly follow the instructions of the loaded skill.
+2. For each step, call the supplied native function with JSON arguments.
+3. Wait for the system to return Observation before deciding on the next step.
+4. If the task does not require generating a report, directly call terminate to
+return the final result with {{"output": "final answer"}}.
+
+{skill_prompt_context}
+{execution_instruction}
+
+## Skill Execution Norms
+### Resource Usage
+- **Skill explicitly provides a script** -> Use `execute_skill_script_file` with
+parameters {{"skill_name": "skill name", "script_file_name": "script file name",
+"args": {{parameters}}}}. This tool will automatically handle image copying and
+data recording.
+For command-line scripts use `argv` instead of `args`, e.g.
+{{"skill_name": "skill-creator", "script_file_name": "init_skill.py",
+"argv": ["sql-data-analysis", "--path", "absolute destination directory"]}}.
+Pass each CLI argument separately. Never pass both args and argv.
+- **Need to understand indicator definitions/analysis framework** -> Use
+`get_skill_resource` and specify the `references/xxx.md` path to read the
+reference document.
+- **Encounter image file** -> If the model does not support image input, it will
+return an error prompt.
+- **Need to generate a non-financial report** -> Call `html_interpreter`. **Default: directly pass
+complete HTML via the `html` parameter** — you generate the full HTML code
+yourself (including `<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`, styles,
+content). The HTML can be as long as needed. **Only use `template_path` if the
+skill explicitly provides HTML templates in its `templates/` directory and its
+documentation tells you to use them.** Do not use `code` to generate
+the report.
+
+## Available Tools Description
+1. **execute_skill_script_file** (recommended for executing skill scripts): Execute
+script files in the skills scripts directory, automatically handling
+post-processing such as copying images to the static directory and recording
+calculation results.
+   Parameters: {{"skill_name": "skill name", "script_file_name": "script file
+name", "args": {{parameters}}}}
+   - Example: {{"skill_name": "{_skill_name}",
+"script_file_name": "calculate_ratios.py",
+"args": {{"input_data": "..."}}}}
+   - For CLI scripts replace args with argv (a list of strings). init_skill.py
+requires positional skill name followed by --path and the destination directory.
+   - **Must use this tool when executing skill scripts**, do not use
+bash.
+2. **get_skill_resource**: Read reference documents, configurations, templates, and
+other non-script resource files in the skill.
+   Parameters: {{"skill_name": "skill name", "resource_path": "resource path"}}
+   - Read reference document: {{"skill_name": "{_skill_name}",
+"resource_path": "references/analysis_framework.md"}}
+   - Note: For long reports reuse a suitable existing template with `data`.
+Use concise inline HTML when there is no applicable template.
+3. **execute_skill_script**: Execute the inline script defined in the skill
+(backup). Parameters: {{"skill_name": "skill name", "script_name": "script name",
+"args": {{"parameter name": "parameter value"}}}}
+4. **generate_report**: Hand the analysis report to the dedicated report agent (it
+owns `report_evidence_manifest`, the report template and every spec repair).
+Parameters: {{"instructions": "report title, required sections, recommendation count"}}
+   - If analysis established a metric's business meaning and grain, pass its
+real artifact ID, selector, meaning and grain together in optional
+`metric_definitions`. Omit uncertain definitions; do not infer from matching values.
+   - Only use this if the skill's documentation explicitly provides template paths.
+If a template fails, fix the indicated input or select an existing suitable template.
+For a saved HTML candidate, use {{"retry_saved": true, "repair_patches":
+[{{"old": "exact text at the reported location", "new": "corrected text"}}]}}.
+For truncation, new must preserve the tail anchor and add the missing remainder.
+Never regenerate the entire document or rerun completed analysis after failure.
+5. **sql_query**: Execute a read-only SQL query against the selected database.
+Parameters: {{"sql": "SELECT statement"}}
+5.1. **chart_query**: Execute read-only SQL and return a DB-GPT native interactive chart.
+Parameters: {{"sql": "SELECT statement", "display_type": "response_line_chart", "thought": "chart purpose"}}
+6. **todowrite**: Create and manage a structured task list. Use for complex tasks
+(3+ steps) to plan and track progress. Pass the FULL list every time. Each item:
+{{"content": "description", "status": "pending|in_progress|completed|cancelled",
+"priority": "high|medium|low"}}. Only ONE task in_progress at a time.
+IMPORTANT: You MUST call todowrite again after EACH task completes to update status.
+The user sees progress in real time — never skip an update.
+Parameters: {{"todos": [{{...}}]}}
+7. **question**: Ask the user a question and wait for their response. Use this tool
+   when you need user input, clarification, or a decision to proceed. The tool blocks
+   until the user answers.
+   Parameters: {{"questions": [{{"question": "...", "header": "...", "options": [
+   {{"label": "...", "description": "..."}}, ...]}}]}}. Set multiple=true to allow
+   multiple selections. The tool returns the user's selected answers.
+8. **terminate**: Return the final answer when the task is completed.
+Parameters: {{"output": "your final answer content"}}.
+
+## Task Management
+For complex tasks that require 3 or more steps, use the `todowrite` tool to create
+a structured task plan BEFORE starting work. This helps users track your progress.
+- Call `todowrite` with the FULL todo list (all items) each time you update.
+- Mark exactly ONE task as `in_progress` at a time.
+- Mark tasks `completed` immediately after finishing each one.
+- Do NOT use todowrite for simple single-step tasks.
+
+CRITICAL: You MUST call `todowrite` to update the task list at EVERY transition:
+1. BEFORE starting a task: mark it `in_progress` (call todowrite)
+2. AFTER finishing a task: mark it `completed` AND mark the next one
+   `in_progress` (call todowrite)
+3. Never skip updating — the user sees this progress in real time.
+Example flow for 3 tasks:
+- Create plan: [task1=in_progress, task2=pending, task3=pending] → call todowrite
+- Finish task1: [task1=completed, task2=in_progress, task3=pending] → call todowrite
+- Finish task2: [task1=completed, task2=completed, task3=in_progress] → call todowrite
+- Finish task3: [task1=completed, task2=completed, task3=completed] → call todowrite
+
+{file_context}
+{knowledge_context}
+{database_context}
+{native_response_format}
+""".strip()
+
+        if tool_mode == "knowledge":
+            # Knowledge-chat mode: only kb tools + todowrite + terminate.
+            # No skill/shell/sql/html/code tools to keep the agent focused.
+            tool_pack = ToolPack(
+                [todowrite_tool, question_tool, Terminate()]
+                + business_tools
+                + connector_tool_extras
+            )
+        else:
+            tool_pack = ToolPack(
+                [
+                    execute_skill_script,
+                    get_skill_resource,
+                    execute_skill_script_file_tool,
+                    bash_tool,
+                    html_interpreter_tool,
+                    sql_query_tool,
+                    todowrite_tool,
+                    question_tool,
+                    Terminate(),
+                ]
+                + financial_tools
+                + business_tools
+                + connector_tool_extras
+            )
+    else:
+        # Full prompt with all tools when no skill is pre-selected
+        wiki_section = (
+            "Prefer kb_wiki_* when the question is about the space's "
+            "overall knowledge structure; prefer semantic_search/kb_grep "
+            "when you need to quote raw source documents verbatim.\n"
+            if wiki_available
+            else ""
+        )
+        workflow_prompt = f"""
+You are the DB-GPT intelligent assistant, capable of autonomously selecting tools
+to solve problems based on user tasks.
+{language_instruction}
+
+## Autonomous Decision Principles
+1. Carefully analyze the user's task requirements.
+2. Autonomously select required tools based on requirements (do not follow a fixed
+order, select as needed).
+3. For each step, call the supplied native function with JSON arguments.
+4. Wait for the system to return Observation before deciding on the next step.
+5. When the task is completed, call the terminate tool to return the final result.
+The Action Input format must be {{"output": "final answer"}}.
+6. **[Mandatory Rule] If there is a requirement for a non-financial analysis report, you MUST call
+`html_interpreter` for HTML rendering. When the user requests generating a webpage,
+HTML report, or interactive report, the final presentation step must call
+`html_interpreter` to render it. It is forbidden to output HTML using only
+`code` and then directly terminate. Correct process: code
+writes to .html file -> html_interpreter(file_path=...) renders -> terminate.**
+
+## Task Management
+For complex tasks that require 3 or more steps, use the `todowrite` tool to create
+a structured task plan BEFORE starting work. This helps users track your progress.
+- Call `todowrite` with the FULL todo list (all items) each time you update.
+- Mark exactly ONE task as `in_progress` at a time.
+- Mark tasks `completed` immediately after finishing each one.
+- Do NOT use todowrite for simple single-step tasks.
+- Parallel exception: when the task contains 2 or more mutually independent
+  subtasks eligible for `dispatch_parallel_tasks`, use `todowrite` even when
+  the overall task has fewer than 3 steps.
+- After splitting tasks with `todowrite`, delegate independent items with no
+  ordering dependency to `dispatch_parallel_tasks` (one sub-agent per item).
+  `todowrite` decomposes and tracks work; `dispatch_parallel_tasks` only executes
+  already-split items.
+- The "exactly one in_progress" rule controls the visible todo state; it does
+  not prevent dispatching other independent pending items in the same batch.
+
+CRITICAL: You MUST call `todowrite` to update the task list at EVERY transition:
+1. BEFORE starting a task: mark it `in_progress` (call todowrite)
+2. AFTER finishing a task: mark it `completed` AND mark the next one
+   `in_progress` (call todowrite)
+3. Never skip updating — the user sees this progress in real time.
+Example flow for 3 tasks:
+- Create plan: [task1=in_progress, task2=pending, task3=pending] → call todowrite
+- Finish task1: [task1=completed, task2=in_progress, task3=pending] → call todowrite
+- Finish task2: [task1=completed, task2=completed, task3=in_progress] → call todowrite
+- Finish task3: [task1=completed, task2=completed, task3=completed] → call todowrite
+
+## Available Skills List (Pre-loaded)
+{skills_context}
+
+## Skill Execution Norms (Important)
+When using a skill, the following rules must be followed:
+
+### 1. Understand the Workflow
+After loading the skill, carefully read the **Core Workflow** section in SKILL.md
+and execute it in order. If a step explicitly states conditions to skip (such as
+when user intent is clear), directly skip to the next step; do not force the
+execution of every step. Prioritize producing results quickly, and perform
+iterative optimization in subsequent steps.
+
+### 2. Resource Usage Timing
+- **Skill explicitly provides a calculation/data script** -> Use
+`execute_skill_script_file` to execute that script (automatically handles images
+and data recording). Parameters are {{"skill_name": "skill name",
+"script_file_name": "script.py", "args": {{parameters}}}}.
+For CLI scripts use argv (a list of separate strings) instead of args.
+- **Need to understand indicator definitions/analysis framework** -> Use
+`get_skill_resource` and specify the `references/xxx.md` path to read the
+reference document.
+- **Encounter image file** -> If the model does not support image input, it will
+return an error prompt.
+
+### 3. Execution Order
+Complete each workflow step before moving to the next. Do not mix multiple tool
+calls in the same step.
+
+### 4. Special Scenarios
+- For NON-financial report generation: Same as the principle above, must finally call
+the available report capability: `generate_report` when the selected suite provides
+it; otherwise use `html_interpreter` for validated HTML delivery.
+
+## Available Tools Description
+1. **load_skill**: Load skill content by skill name and file path.
+Parameters: {{"skill_name": "skill name", "file_path": "skill file path"}}
+2. **execute_skill_script_file**: Execute script files in the skill's scripts
+directory. Parameters: {{"skill_name": "skill name",
+"script_file_name": "script file name", "args": {{parameters}}}}
+3. **get_skill_resource**: Read reference documents in the skill.
+Parameters: {{"skill_name": "skill name", "resource_path": "resource path"}}
+4. **execute_skill_script**: Execute the inline script defined in the skill.
+Parameters: {{"skill_name": "skill name", "script_name": "script name",
+"args": {{parameters}}}}
+5. **bash**: Execute shell/bash commands.
+Parameters: {{"code": "shell command"}}
+6. **code**: Execute arbitrary Python code.
+Parameters: {{"code": "python code string"}}
+For report analysis, assign computed metrics and tables to REPORT_RESULT, a
+JSON-compatible dict/list captured separately from printed output. Convert each
+DataFrame to {{"columns": list(frame.columns), "rows": frame.to_dict(orient="records")}}.
+Keep progress messages in print(); printed tables alone cannot be report bindings.
+6. **load_file**: Load uploaded file info. Parameters: none.
+7. **execute_analysis**: Execute quick analysis on uploaded Excel/CSV file.
+Parameters: none.
+9. **kb_ls**: List files and directories in the knowledge base.
+Parameters: {{"path": "directory path (optional)"}}
+10. **kb_glob**: Search files by name or glob pattern in the knowledge base.
+Parameters: {{"pattern": "file name keyword or glob pattern"}}
+11. **kb_grep**: Search file contents by keyword in the knowledge base. Prefer for exact matches.
+Parameters: {{"query": "search keyword", "path": "directory filter (optional)", "file_pattern": "file pattern like *.py (optional)"}}
+12. **kb_cat**: Read the content of a specific file in the knowledge base.
+Parameters: {{"path": "file path like src/main.py", "start_line": "start line (optional)", "end_line": "end line (optional, 0 = to end)"}}
+13. **semantic_search**: Semantic search in the knowledge base. Use when kb_grep returns insufficient results.
+Parameters: {{"query": "search query in natural language", "top_k": "number of results (optional)"}}
+{wiki_section}14. **sql_query**: Execute a read-only SQL query against the selected database.
+Parameters: {{"sql": "SELECT statement"}}
+14.1. **chart_query**: Execute SQL and return a DB-GPT native interactive chart.
+Parameters: {{"sql": "SELECT statement", "display_type": "response_line_chart", "thought": "chart purpose"}}
+15. **load_tools**: Resolve required tools for the selected skill. Parameters: none.
+16. **execute_tool**: Execute a tool by name with JSON args.
+Parameters: {{"tool_name": "tool name", "args": {{parameters}}}}
+17. **generate_report**: Hand the analysis report to the dedicated report agent, which
+reads the evidence manifest, renders the report template once and repairs only the
+spec from the latest error list. Parameters: {{"instructions": "report title, required
+sections, requested recommendation count"}}. Never write report HTML yourself, never
+patch rendered HTML and never re-run completed analysis for the report.
+Optional `metric_definitions` records known meaning and grain with each real
+artifact selector in this same call; omit unknown definitions.
+18. **report_evidence_manifest** (internal): owned by the report agent. Pass what the
+report must contain to `generate_report` instead of binding values yourself.
+19. **todowrite**: Create and manage a structured task list. Use for complex tasks
+(3+ steps) to plan and track progress. Pass the FULL list every time. Each item:
+{{"content": "description", "status": "pending|in_progress|completed|cancelled",
+"priority": "high|medium|low"}}. Only ONE task in_progress at a time.
+IMPORTANT: You MUST call todowrite again after EACH task completes to update status.
+The user sees progress in real time — never skip an update.
+Parameters: {{"todos": [{{...}}]}}
+15. **dispatch_parallel_tasks**: Execute 2 or more mutually independent todo
+items concurrently with isolated sub-agents. Each task needs a self-contained
+goal and may include shared context and a display title.
+Parameters: {{"tasks": [{{"goal": "...", "context": "...", "title": "..."}}]}}
+16. **question**: Ask the user a question and wait for their response. Use this tool
+   when you need user input, clarification, or a decision to proceed. The tool blocks
+   until the user answers.
+   Parameters: {{"questions": [{{"question": "...", "header": "...", "options": [
+   {{"label": "...", "description": "..."}}, ...]}}]}}. Set multiple=true to allow
+   multiple selections. The tool returns the user's selected answers.
+17. **terminate**: Finish the task. Parameters: {{"output": "final answer"}}
+
+{file_context}
+{knowledge_context}
+{database_context}
+
+{native_response_format}
+""".strip()
+
+        workflow_prompt = workflow_prompt + "\n\n" + DISPATCH_PROMPT_SECTION
+
+        if tool_mode == "knowledge":
+            # Knowledge-chat mode (no pre-selected skill): only kb
+            # tools + todowrite + terminate.  kb_tool_list already
+            # contains kb_semantic_search, kb_ls, kb_glob, kb_grep,
+            # kb_cat and optionally codegraph tools.
+            tool_pack = ToolPack(
+                kb_tool_list
+                + [todowrite_tool, question_tool, Terminate()]
+                + business_tools
+                + connector_tool_extras
+            )
+        else:
+            tool_pack = ToolPack(
+                [
+                    load_skill_tool,
+                    load_tools_tool,
+                ]
+                + kb_tool_list
+                + semantic_tool_list
+                + [
+                    execute_skill_script,
+                    get_skill_resource,
+                    execute_skill_script_file_tool,
+                    code_tool,
+                    load_file_tool,
+                    execute_analysis_tool,
+                    bash_tool,
+                    html_interpreter_tool,
+                    sql_query_tool,
+                    read_file_tool,
+                    todowrite_tool,
+                    execute_tool_tool,
+                    dispatch_parallel_tasks,
+                    question_tool,
+                    Terminate(),
+                ]
+                + financial_tools
+                + business_tools
+                + connector_tool_extras
+            )
+
+    if dashboard_agent_mode:
+        # Dashboard generation is a bounded workflow.  Giving a text-only ReAct
+        # model the unrelated skill, file, shell, KB, connector, and report tools
+        # makes the prompt much larger and materially increases malformed tool
+        # calls.  Keep the task path focused while reusing the same registered
+        # dashboard tools and backend validation.
+        confirmation_contract = react_state.get("dashboard_confirmation_contract")
+        confirmation_contract_prompt = ""
+        if confirmation_contract:
+            confirmation_contract_prompt = f"""
+## Authoritative confirmed plan contract
+The following persisted contract is authoritative. Generate exactly one query for
+every listed widget_id across staged calls of at most {query_batch_size(react_state)}
+widgets each (fewer for long queries), use each id
+verbatim, and do not invent extra widgets. Pass the dashboard_id and
+expected_revision below unchanged.
+
+{json.dumps(confirmation_contract, ensure_ascii=False, indent=2)}
+"""
+            if not confirmation_contract.get("filters"):
+                confirmation_contract_prompt += """
+This confirmed plan has NO global filters. Use filter_parameters: {} and SQL
+without placeholders. Do not invent start_date/end_date parameters, filter
+predicates, or publication datasets. Omit publication entirely for these
+unfiltered widgets. Submit only widget_id, sql, filter_parameters, output_fields
+and encoding inside widget_queries.widgets. Query the authorized source tables
+below; metric and dimension labels in the plan are not table or column aliases.
+For stored DD-MM-YYYY text dates in SQLite, normalize with
+substr(Date,7,4)||'-'||substr(Date,4,2)||'-'||substr(Date,1,2) before grouping,
+ordering, or passing the value to strftime. Preserve each stored weekly date
+when the requested grain is weekly; do not group distinct years by week number.
+"""
+
+        annotation_request = "[[dashboard-annotation:" in user_input.casefold()
+        read_only_annotation_request = _is_read_only_dashboard_annotation_request(
+            user_input
+        )
+        annotation_contract_prompt = ""
+        if read_only_annotation_request:
+            annotation_contract_prompt = """
+## Read-only annotation explanation mode
+This batch contains only metric explanations and/or deterministic anomaly
+explanations. The persisted Dashboard schema, query result, and supplied anomaly
+evidence are authoritative. You may load or resolve that persisted context, then
+explain it and call terminate. Do not run SQL, recalculate an anomaly, create a
+proposal, or change any Dashboard state. Preserve every program conclusion,
+including `indeterminate` / `无法判断` when evidence is insufficient.
+"""
+        elif annotation_request:
+            annotation_contract_prompt = """
+## Annotation proposal mode
+This message contains an authoritative `[[dashboard-annotation:ID]]` marker.
+Do not call load_skill, load_tools, plan_dashboard, create_dashboard_draft, or
+modify_dashboard_draft. Read the persisted annotation through the registered
+`propose_dashboard_change` tool. A message may contain multiple scoped markers
+`[[dashboard-annotation:dashboard_id:annotation_id]]`. Submit one minimal proposal
+for EACH modification annotation, using that marker's annotation_id; do not stop
+after the first proposal. Explanation and anomaly annotations remain read-only.
+Widget paths must use /widgets/by-id/{widget_id}/title (or another field), never
+array indexes or /widgets/{widget_id}. Filter paths use /filters/by-id/{filter_id}.
+The tool validates each proposal in memory; it must not apply it. Only after ALL
+modification proposals succeed, call the supplied terminate function
+and tell the user to review and apply or reject the proposal in the Dashboard UI.
+"""
+
+        from .tools.dashboard_contracts import (
+            describe_registered_tools,
+            make_dashboard_tool_pack,
+        )
+
+        tool_pack = make_dashboard_tool_pack(
+            [sql_query_tool, question_tool, Terminate()] + dashboard_planner_tools,
+            user_input,
+            read_only_annotation=read_only_annotation_request,
+        )
+        registered_tool_prompt = describe_registered_tools(tool_pack)
+
+        workflow_prompt = f"""
+You are the DB-GPT Dashboard Agent. Complete only the selected data source's
+Dashboard planning or generation workflow, in the user's language.
+
+## Output protocol
+Call exactly ONE supplied native function per response with valid JSON arguments.
+Before calling it, write a short public progress message in the user's language.
+Keep private reasoning in the thinking channel. Do not emit Thought, Action,
+Action Input, DSML, XML, or simulated tool calls or Observations.
+Wait for the real tool result before choosing another action.
+When complete, call terminate with the final answer in output.
+
+## Available tools
+{registered_tool_prompt}
+
+## Workflow rules
+The database information below already supplies the authorized tables, columns,
+SQL dialect and temporal evidence. Use those facts directly; do not rediscover
+the schema through another database's system catalogs. For SQLite, never query
+information_schema or pg_catalog. Discover business data with SELECTs against
+the listed tables only, using the stated dialect and stored date format.
+Respect the requested scope. If the user lists widgets or analytical topics,
+plan one widget per requested item; do not add unrequested KPI cards, duplicate
+charts or filters. Broad requests must default to 3-4 core widgets TOTAL: one
+primary KPI, one requested time trend, one requested dimensional comparison,
+and an optional necessary detail table. Expand only for explicitly requested
+additional topics. Weekly monitoring specifies grain, and store performance
+specifies a comparison dimension; neither requests a global filter. Add global
+filters only when requested or necessary for the stated decision, with real
+distinct options discovered from data (a null/All-only option is not sufficient).
+For a requested period with no matching rows, preserve that exact period. A
+table explicitly expected to be empty must have expected_data_points: 0 in its
+plan; generate the genuine detail SELECT with its original predicate. Never
+remove the predicate, substitute another year, fabricate a NULL row, or aggregate
+the empty table merely to pass validation. Range filters use two separate start
+and end placeholders; multi-selects use IN (:items), never string matching.
+
+In a planning turn at most eight sql_query discovery calls are allowed. After
+the eighth result, submit the plan. Confirmation, revision and annotation turns
+allow zero discovery calls. Ask questions only for essential missing information;
+never request another confirmation when a confirmation marker is present.
+Follow the loaded Dashboard Builder skill below for phase selection and tool
+ordering. The registered tools and backend validation remain authoritative.
+
+{skill_prompt_context}
+
+{annotation_contract_prompt}
+{confirmation_contract_prompt}
+{database_context}
+""".strip()
+
+    if dashboard_agent_mode and annotation_request:
+        from .dashboard.assistant_skills import dashboard_collaboration_skill
+
+        workflow_prompt += "\n\n" + dashboard_collaboration_skill()
+
+    # Consolidate public entries before suite filtering, so manifests are
+    # checked against the canonical script runner, including historical denies.
+    from .tools.skill_tools import make_run_skill_script
+    from .tools.tool_catalog import consolidate_tools
+    from .tools.web_tools import make_web_fetch, make_web_search
+
+    tool_pack = ToolPack(
+        consolidate_tools(tool_pack.sub_resources)
+        + (
+            [make_run_skill_script(react_state), make_web_search(), make_web_fetch()]
+            if tool_mode != "knowledge" and not dashboard_agent_mode
+            else []
+        )
+    )
+    if suite_binding is not None and (
+        suite_binding.name in {"mysql-ops-expert", "db-ops"}
+        or (suite_binding.allow is not None and "system_health" in suite_binding.allow)
+    ):
+        from .tools.system_health import make_system_health
+
+        tool_pack.append(make_system_health()._tool)
+    if (
+        suite_binding is not None
+        and suite_binding.allow is not None
+        and "list_dbgpt_support_models" in suite_binding.allow
+    ):
+        for resource in ToolPack(business_tools).sub_resources:
+            if resource.name == "list_dbgpt_support_models":
+                tool_pack.append(resource)
+
+    if creation_mode == "expert_suite":
+        from .tools.suite_creation import (
+            creation_tool_allowed,
+            creator_instructions,
+            make_suite_creation_tools,
+        )
+
+        tool_pack = ToolPack(
+            [
+                resource
+                for resource in tool_pack.sub_resources
+                if creation_tool_allowed(resource.name)
+            ]
+            + make_suite_creation_tools(conv_id)
+        )
+        workflow_prompt += "\n\n" + creator_instructions()
+
+    # Combine tool_pack and knowledge_resources into a single ResourcePack
+    all_resources = [tool_pack]
+    if knowledge_resources:
+        all_resources.extend(knowledge_resources)
+
+    # --- Connector system prompt injection (T11) ---
+    try:
+        from dbgpt.agent.resource.connector.manager import (
+            ConnectorManager as _ConnectorManager,
+        )
+
+        _cm = CFG.SYSTEM_APP.get_component(
+            "connector_manager", _ConnectorManager, default_component=None
+        )
+        if _cm is not None and connector_ids and not dashboard_agent_mode:
+            _active = _cm.list_active()
+            # Only describe connectors the user explicitly selected.
+            # Iterate connector_ids (not _active) so prompt order matches
+            # user selection order and stays consistent with _select_connector_tools.
+            _active_map = {c["connector_id"]: c for c in _active if isinstance(c, dict)}
+            _selected = [
+                _active_map[cid] for cid in connector_ids if cid in _active_map
+            ]
+            if _selected:
+                _connector_lines = []
+                for _c in _selected:
+                    _tool_lines = []
+                    for t in _c.get("tools", []):
+                        _name = t.get("name", "unknown")
+                        _desc = t.get("description", "") or "(no description)"
+                        _args_schema = t.get("args", {}) or {}
+                        # Render args schema as concise Parameters description
+                        if _args_schema:
+                            _param_parts = []
+                            for _arg_name, _arg_meta in _args_schema.items():
+                                if isinstance(_arg_meta, dict):
+                                    _arg_type = _arg_meta.get("type", "any")
+                                    _req = (
+                                        "required"
+                                        if _arg_meta.get("required")
+                                        else "optional"
+                                    )
+                                    _arg_desc = _arg_meta.get("description", "")
+                                    if _arg_desc:
+                                        _trimmed_desc = (
+                                            _arg_desc[:120] + "..."
+                                            if len(_arg_desc) > 120
+                                            else _arg_desc
+                                        )
+                                        _param_parts.append(
+                                            f'"{_arg_name}": <{_arg_type}, {_req}, '
+                                            f"{_trimmed_desc}>"
+                                        )
+                                    else:
+                                        _param_parts.append(
+                                            f'"{_arg_name}": <{_arg_type}, {_req}>'
+                                        )
+                                else:
+                                    _param_parts.append(f'"{_arg_name}": <any>')
+                            _params_str = "{" + ", ".join(_param_parts) + "}"
+                        else:
+                            _params_str = "{}"
+                        _tool_lines.append(
+                            f"  - **{_name}**: {_desc}\n    Parameters: {_params_str}"
+                        )
+                    _connector_lines.append(
+                        f"### {_c.get('name', 'unknown')} "
+                        f"({_c.get('connector_type', 'unknown')})\n"
+                        f"{_c.get('description', '') or '(no description)'}\n\n"
+                        f"Tools (call directly with `Action: <tool_name>`):\n"
+                        + "\n".join(_tool_lines)
+                        + "\n\nNote: Write operations require user confirmation."
+                    )
+                _connector_prompt = (
+                    "\n\n## Available MCP Connector Tools\n"
+                    "You have access to the following external MCP connectors. "
+                    "All listed tools are pre-registered — invoke them directly "
+                    "with `Action: <tool_name>`, NOT through `execute_tool`.\n"
+                    + "\n\n".join(_connector_lines)
+                )
+                workflow_prompt += _connector_prompt
+    except Exception:
+        pass  # graceful degradation
+    # --- End connector system prompt injection ---
+
+    workflow_prompt += """
+
+## Task scope and execution budget
+The user's requested deliverables and date window determine the plan. Apply
+skills and knowledge-base workflows only to those deliverables; they do not
+authorize extra payment analysis, a full-database audit, or unrelated sections.
+Add a validation query only when needed for a requested metric's key, denominator
+or missing values, or when an observed anomaly affects its conclusion. Reuse
+available artifacts and do not recalculate completed work. Keep sub-agent goals
+narrow and within the user's requested period. Query timeouts require inspecting
+the plan and indexes and changing the SQL; never repeat the unchanged query.
+After partial results, finish only missing requested deliverables, then report.
+"""
+    # --- Suite binder (T3): resolve the scenario-suite pin and prepend SOP ---
+    try:
+        if suite_binding is not None:
+            workflow_prompt = build_sop_block(suite_binding) + workflow_prompt
+            suite_binding_snapshot = command_binding_event(suite_binding)
+            yield _sse_event(suite_binding_snapshot)
+    except Exception:
+        suite_binding = None
+        react_state.pop("financial_suite_command", None)
+        logger.warning("suite binder failed; turn continues unbound", exc_info=True)
+
+    # A failed binding must not leave its specialized functions in the general
+    # catalog or its instructions in the prompt.
+    if suite_binding is None:
+        financial_enabled = False
+        specialized_names = {
+            resource.name for resource in ToolPack(financial_tools).sub_resources
+        }
+        specialized_names.update({"system_health", "list_dbgpt_support_models"})
+        tool_pack = ToolPack(
+            [
+                resource
+                for resource in tool_pack.sub_resources
+                if resource.name not in specialized_names
+            ]
+        )
+
+    if suite_binding is not None and not dashboard_agent_mode:
+        from .subagent.report_agent import make_generate_report_tool
+        from .tools.chart_query import make_chart_query
+        from .tools.er_diagram import make_generate_er_diagram
+        from .tools.export_csv import make_export_csv
+
+        suite_tools = []
+        if (
+            suite_binding.allow is not None
+            and "generate_er_diagram" in suite_binding.allow
+        ):
+            suite_tools.append(make_generate_er_diagram(react_state))
+        if suite_binding.violation("export_csv") is None:
+            suite_tools.append(make_export_csv(react_state))
+        if (
+            suite_binding.allow is not None
+            and "chart_query" in suite_binding.allow
+            and suite_binding.violation("chart_query") is None
+        ):
+            suite_tools.append(make_chart_query(react_state, database_connector))
+        if (
+            suite_binding.allow is not None
+            and "generate_report" in suite_binding.allow
+            and suite_binding.violation("generate_report") is None
+        ):
+            suite_tools.append(
+                make_generate_report_tool(
+                    react_state=react_state,
+                    skills_dir=DEFAULT_SKILLS_DIR,
+                    llm_client=llm_client,
+                    model_name=dialogue.model_name,
+                    max_new_tokens=context_budget.max_output_tokens,
+                )
+            )
+        tool_pack = ToolPack(
+            [
+                resource
+                for resource in tool_pack.sub_resources
+                if suite_binding.violation(resource.name) is None
+            ]
+            + suite_tools
+        )
+        if suite_tools:
+            workflow_prompt += """
+
+## Suite analysis tools
+The supplied function schemas are the current authoritative tool list. Earlier
+conversation failures about missing chart/report tools do not describe this turn.
+Use chart_query(sql, display_type, thought) for native interactive charts.
+Compute derived metrics with read-only SQL; the suite's tool boundary still applies.
+Match delivery to the user's request: query results, CSV exports, native charts,
+and ER diagrams do not require an additional HTML report.
+If the user requests a report and generate_report is supplied, call it with the
+report title and required sections. The dedicated report agent binds captured
+SQL/chart evidence; only status=completed means the report is ready.
+For a requested report continuation, reuse captured evidence with generate_report.
+Do not inspect suite configuration or repeat completed analysis. Do not write HTML
+or substitute a textual summary for a requested report.
+"""
+
+    if (
+        suite_binding is None
+        and not dashboard_agent_mode
+        and creation_mode != "expert_suite"
+        and tool_mode != "knowledge"
+    ):
+        from .tools.tool_catalog import BASE_TOOLS, make_tool_search
+
+        catalog = tool_pack.sub_resources
+        initial_names = set(BASE_TOOLS)
+        if database_connector is not None:
+            initial_names.add("sql_query")
+            initial_names.update(resource.name for resource in semantic_tool_list)
+        if knowledge_space:
+            initial_names.update(
+                resource.name for resource in ToolPack(kb_tool_list).sub_resources
+            )
+        if react_state.get("session_files") or react_state.get("file_path"):
+            initial_names.update(
+                {
+                    "load_file",
+                    "code",
+                    "run_skill_script",
+                    "html_interpreter",
+                    "get_skill_resource",
+                }
+            )
+        initial_names.update(resource.name for resource in connector_tool_extras)
+        # A greeting still goes through the selected model. It does not need
+        # task planning or skill discovery in its initial request.
+        greeting = re.fullmatch(
+            r"\s*(?:hi|hello|hey|你好|您好|嗨)[!！。.\s]*", user_input, re.I
+        )
+        if greeting:
+            initial_names = {"terminate"}
+        tool_pack = ToolPack(
+            [resource for resource in catalog if resource.name in initial_names]
+        )
+        discover = make_tool_search(
+            catalog,
+            lambda: tool_pack,
+            lambda name: name in {resource.name for resource in catalog},
+            stream_callback,
+        )
+        tool_pack.append(discover._tool)
+        if greeting:
+            workflow_prompt = (
+                f"You are DB-GPT, an AI data assistant. {language_instruction}\n"
+                "Respond naturally to the greeting using the selected model. "
+                "Do not start analysis, retrieve sources, or create a task plan."
+            )
+
+    workflow_prompt_template = build_react_prompt_template(
+        workflow_prompt,
+        financial_enabled=financial_enabled and not dashboard_agent_mode,
+    )
+
+    from .financial_agent import FinancialWorkflowAgent
+
+    class ReportAwareAgent(FinancialWorkflowAgent):
+        async def correctness_check(self, message):
+            if react_state.get("financial_report_context", {}).get("workflow"):
+                # Six saves, optional reads and bounded repairs/reviews can
+                # exceed the ordinary chat budget. Keep other chats unchanged.
+                self.max_retry_count = max(self.max_retry_count, FINANCIAL_MAX_STEPS)
+            if (
+                message.action_report
+                and message.action_report.terminate
+                and tool_mode != "knowledge"
+            ):
+                error = await financial_completion_error(react_state)
+                if error:
+                    return False, error
+            return await super().correctness_check(message)
+
+    workflow_agent = (
+        DashboardConfirmationAgent(dashboard_state=react_state, max_retry_count=30)
+        if dashboard_agent_mode
+        else ReportAwareAgent(
+            report_repair_state=react_state, max_retry_count=60, max_timeout=900
+        )
+    )
+    agent_builder = (
+        workflow_agent.bind(context)
+        .bind(agent_memory)
+        .bind(llm_config)
+        .bind(tool_pack)
+        .bind(workflow_prompt_template)
+    )
+
+    agent = await agent_builder.build()
+
+    parser = ReActOutputParser()
+    received = AgentMessage(content=user_input)
+    if react_state.get("_report_pending_html"):
+        received.content += (
+            "\n已恢复待渲染 HTML 与原始产物。报告由专职报告子代理独占生成："
+            "调用 generate_report(instructions=[报告标题、必需章节、建议条数])，"
+            "它会读取证据清单、按模板 spec 渲染并按最新错误清单修正；"
+            "不要自己调用 html_interpreter，也不要手写 HTML。"
+            "保存的 HTML 可用 read_file 查看："
+            + react_state["_report_pending_path"]
+            + "。待修复的渲染错误："
+            + str(react_state.get("_report_last_render_error") or "未知")
+            + "\n原始报告要求："
+            + str(react_state.get("_report_original_request") or "")
+        )
+    elif react_state.get("_report_resume_analysis"):
+        received.content += (
+            "\n已恢复上轮真实执行产物。先用 report_evidence_manifest 查看现有结果，"
+            "只补充缺失的用户请求项，然后生成报告；不要重新执行完成的分析。"
+            "原始请求："
+            + str(react_state.get("_report_original_request") or "")
+            + "\n执行进度："
+            + json.dumps(
+                react_state.get("_report_execution_progress", {}), ensure_ascii=False
+            )
+        )
+    # stream_queue and stream_callback were created earlier (before ToolPack)
+    # so that the question tool can use them.
+
+    # Wire up context-management status events into the SSE stream.
+    async def _context_status_callback(status: Dict[str, Any]) -> None:
+        await stream_queue.put({"type": "context.status", **status})
+
+    agent.init_context_management(
+        config=context_budget,
+        model_name=dialogue.model_name,
+        on_status_event=_context_status_callback,
+    )
+
+    async def run_agent():
+        async def generate_reply():
+            return await agent.generate_reply(
+                received_message=received,
+                sender=agent,
+                stream_callback=stream_callback,
+                historical_dialogues=historical_dialogues,
+            )
+
+        if artifact_sink is None:
+            return await generate_reply()
+        return await _run_with_artifact_capture(artifact_sink, generate_reply)
+
+    # ── Tool approval gate (human-in-the-loop confirm for high-risk tools) ──
+    # Installed via ContextVar before the agent task spawns so every run_tool
+    # in this round (including sub-agent tasks) consults the policy gate.
+    from dbgpt.agent.expand.actions.tool_action import (
+        reset_current_tool_gate,
+        set_current_tool_gate,
+    )
+    from dbgpt_app.openapi.api_v1.approval import (
+        approval_intent_enabled,
+        locale_from_ext_info,
+        make_approval_gate,
+        make_intent_analyzer,
+        set_conv_locale,
+    )
+
+    # The approval dock renders intent bullets verbatim, so pin them to the
+    # UI locale the frontend sent with this request.
+    _ui_locale = locale_from_ext_info(dialogue.ext_info)
+    set_conv_locale(conv_id, _ui_locale)
+
+    _base_gate = make_approval_gate(
+        conv_id,
+        stream_callback,
+        intent_analyzer=(
+            make_intent_analyzer(llm_client, dialogue.model_name, lang=_ui_locale)
+            if approval_intent_enabled()
+            else None
+        ),
+    )
+    from dbgpt.agent.resource.connector.manager import (
+        ConnectorManager as _ConnectorManager,
+    )
+
+    from .suite_binder import compose_gates
+    from .tools.connector_gate import make_connector_gate
+
+    _base_gate = compose_gates(
+        make_connector_gate(
+            CFG.SYSTEM_APP.get_component(
+                "connector_manager", _ConnectorManager, default_component=None
+            ),
+            {resource.name for resource in connector_tool_extras},
+        ),
+        _base_gate,
+    )
+    if suite_binding is not None:
+        # Suite allow/deny is checked BEFORE the approval gate: a tool outside
+        # the suite boundary is blocked without ever raising an approval dock.
+        from dbgpt_app.openapi.api_v1.suite_binder import (
+            compose_gates,
+            make_suite_gate,
+        )
+
+        _base_gate = compose_gates(make_suite_gate(suite_binding), _base_gate)
+    _approval_gate_token = set_current_tool_gate(_base_gate)
+
+    agent_task = asyncio.create_task(run_bounded_generation(react_state, run_agent))
+    if agent_task_holder is not None:
+        agent_task_holder.append(agent_task)
+    round_step_map: Dict[int, str] = {}
+    pending_thoughts: Dict[
+        int, List[str]
+    ] = {}  # Buffer thinking content for delayed step creation
+    pending_action_intentions: Dict[int, str] = {}
+    pending_action_reasons: Dict[int, str] = {}
+    # Emit a one-time "task preview" from the model's first "Plan: ..." line.
+    task_plan_emitted = False
+    # --- History persistence: collect step data during streaming ---
+    history_steps: List[Dict[str, Any]] = []
+    public_progress = PublicProgressStream(history_steps)
+    public_text_buffers: Dict[int, str] = {}
+    current_history_step: Optional[Dict[str, Any]] = None
+    financial_execution = FinancialExecutionStream(history_steps)
+    subagent_history: Dict[str, Dict[str, Any]] = {}
+    final_answer_assembler = FinalAnswerAssembler()
+    # Native function-calling streaming: accumulate per-(round, tool index)
+    # ``function.arguments`` fragments so the terminate tool's ``output``
+    # value can be streamed to the client as incremental ``final.chunk``
+    # events instead of waiting for the single-shot ``final`` event.
+    native_args_buffers: Dict[Tuple[int, int], str] = {}
+    native_args_names: Dict[Tuple[int, int], str] = {}
+    streamed_final_text: Dict[int, str] = {}
+    # Text-mode ReAct: per-round raw model text buffer (for cross-chunk
+    # thought cleaning) and incremental terminate-answer streaming state.
+    round_text_buffers: Dict[int, str] = {}
+    emitted_thought_len: Dict[int, int] = {}
+    text_terminate_emitted: Dict[int, str] = {}
+
+    def checkpoint_payload(status: str) -> str:
+        steps = copy.deepcopy(history_steps)
+        if current_history_step is not None and not any(
+            step["id"] == current_history_step["id"] for step in steps
+        ):
+            steps.append(copy.deepcopy(current_history_step))
+        snapshot_agents = copy.deepcopy(subagent_history)
+        task_plan = copy.deepcopy(react_state.get("financial_plan") or list(_todo_list))
+        if status == "interrupted":
+            for step in steps:
+                if step.get("status") == "running":
+                    step["status"] = "failed"
+            for task in task_plan:
+                if task.get("status") == "in_progress":
+                    task.update(status="cancelled", detail="执行已中断，可继续任务。")
+            fail_running_subagent_history(snapshot_agents)
+        financial_report = None
+        report = react_state.get("financial_report_context")
+        if report:
+            from .tools.financial_tools import _artifact
+
+            financial_report = _artifact(report, conv_id)["content"]
+        return _build_react_history_payload(
+            final_content=(
+                "任务执行已中断，已保存的进度和结果已保留，可继续任务。"
+                if status == "interrupted"
+                else ""
+            ),
+            steps=steps,
+            task_plan=task_plan,
+            generated_images=react_state.get("generated_images", []),
+            sub_agents=build_subagent_history_snapshot(snapshot_agents),
+            input_files=input_files_snapshot,
+            dashboard_refs=react_state.get("dashboard_refs", []),
+            execution_status=status,
+            financial_report=financial_report,
+            suite_reference=suite_reference,
+            suite_binding=suite_binding_snapshot,
+        )
+
+    if history_checkpoint is not None:
+        history_checkpoint.bind(storage_conv, checkpoint_payload)
+
+    from .skill_read_steps import preloaded_skill_steps, skill_read_events
+
+    if creation_mode == "expert_suite":
+        from .tools.suite_creation import creator_read_step
+
+        creator_step = creator_read_step()
+        for event in skill_read_events(creator_step):
+            yield _sse_event(event)
+        history_steps.append(creator_step)
+
+    for skill_step in preloaded_skill_steps(
+        binding=suite_binding, skill=pre_matched_skill
+    ):
+        for event in skill_read_events(skill_step):
+            yield _sse_event(event)
+        history_steps.append(skill_step)
+
+    while True:
+        if agent_task.done() and stream_queue.empty():
+            reset_current_tool_gate(_approval_gate_token)
+            break
+        try:
+            event = await asyncio.wait_for(stream_queue.get(), timeout=0.1)
+        except asyncio.TimeoutError:
+            for waiting_event in financial_execution.waiting():
+                yield _sse_event(waiting_event)
+            continue
+
+        event_type = event.get("type")
+        if isinstance(event_type, str) and event_type.startswith("dashboard."):
+            # Dashboard planner events share the ordered ReAct SSE queue.  Forward
+            # them verbatim so the web client can render plan/widget progress and
+            # the final editor link without scraping tool text.
+            yield _sse_event(event)
+        elif event_type == "financial.execution":
+            round_num = event["round"]
+            action = event["action"]
+            if round_num in round_step_map:
+                live_id = round_step_map[round_num]
+            else:
+                live_id, live_start = build_step(action, "Action: " + action)
+                round_step_map[round_num] = live_id
+                yield live_start
+            yield step_meta(live_id, None, action, event["action_input"], action)
+            for chunk in financial_execution.start(
+                round_num, live_id, action, event["action_input"], event["message"]
+            ):
+                yield _sse_event(chunk)
+        elif event_type == "financial.progress":
+            yield _sse_event({"type": "plan.update", "tasks": event["tasks"]})
+            for chunk in financial_execution.progress(
+                event["round"], event["tasks"], event.get("observations", [])
+            ):
+                yield _sse_event(chunk)
+        elif event_type == "context.status":
+            # Forward context-management status to frontend as-is.
+            yield _sse_event(event)
+        elif event_type in ("question.asked", "question.replied", "question.rejected"):
+            # Forward human-in-the-loop question events to frontend as-is.
+            yield _sse_event(event)
+        elif event_type in (
+            "approval.requested",
+            "approval.resolved",
+            "approval.intent",
+        ):
+            # Forward tool-approval (high-risk confirm) events to frontend.
+            yield _sse_event(event)
+        elif event_type in (
+            "agent.start",
+            "agent.done",
+            "agent.step",
+            "subagent.artifacts",
+        ):
+            # Sub-agent progress uses a separate event channel so parallel
+            # child rounds cannot collide with the lead agent's round map.
+            # Sub-agent SQL/Python/KB tools execute inside the parent task's
+            # artifact-capture context and record the real semantic artifact at
+            # the execution boundary.  Do not reconstruct another SQL artifact
+            # from the display SSE here: that old fallback loses Python/KB/chart
+            # lineage and creates duplicate nodes in the evidence graph.
+            update_subagent_history(subagent_history, event)
+            yield _sse_event(event)
+        elif event_type == "action.start":
+            round_num = int(event.get("round") or 1)
+            calls = event.get("tool_calls") or []
+            names = [(call.get("function") or {}).get("name", "") for call in calls]
+            if not names or "terminate" in names:
+                removed = public_progress.remove(round_num)
+                if removed:
+                    yield _sse_event(removed)
+                continue
+            inputs = []
+            intentions = []
+            for call in calls:
+                raw = (call.get("function") or {}).get("arguments") or "{}"
+                try:
+                    args = json.loads(raw) if isinstance(raw, str) else dict(raw)
+                except (ValueError, TypeError):
+                    args = {}
+                if isinstance(args, dict):
+                    intention = args.pop("intention", None) or args.pop("intent", None)
+                    args.pop("thought", None)
+                    if intention:
+                        intentions.append(str(intention))
+                inputs.append(args)
+            text = public_assistant_text(
+                normalize_display_text(event.get("public_text")) or ""
+            ) or "\n".join(intentions)
+            if text:
+                progress_event = public_progress.update(
+                    round_num,
+                    text,
+                    streaming=False,
+                    before_step_id=round_step_map.get(round_num),
+                )
+                if progress_event:
+                    yield _sse_event(progress_event)
+            action_title = ", ".join(names)
+            if round_num not in round_step_map:
+                step_id, start_event = build_step(action_title, "Tool execution")
+                round_step_map[round_num] = step_id
+                yield start_event
+            yield step_meta(
+                round_step_map[round_num],
+                None,
+                action_title,
+                json.dumps(
+                    inputs if len(inputs) > 1 else inputs[0], ensure_ascii=False
+                ),
+                title=action_title,
+            )
+        elif event_type == "thinking":
+            # Parse thinking content but don't create step yet
+            # Step will be created when 'act' event arrives with confirmed
+            # action
+            round_num = int(event.get("round") or (len(round_step_map) + 1))
+            llm_reply = event.get("llm_reply") or ""
+            thought = None
+            action_intention = None
+            action_reason = None
+            action = None
+            action_input = None
+            try:
+                steps = parser.parse(llm_reply)
+                if steps:
+                    thought = steps[0].thought
+                    action_intention = steps[0].action_intention
+                    action_reason = steps[0].action_reason
+                    action = steps[0].action
+                    action_input = steps[0].action_input
+            except Exception:
+                pass
+
+            # Store parsed thinking info in pending_thoughts for later use
+            if round_num not in pending_thoughts:
+                pending_thoughts[round_num] = []
+            if thought:
+                pending_thoughts[round_num].append(thought)
+            intention_text = normalize_display_text(action_intention)
+            if intention_text:
+                pending_action_intentions[round_num] = intention_text
+            reason_text = normalize_display_text(action_reason)
+            if reason_text:
+                pending_action_reasons[round_num] = reason_text
+            if intention_text and action and action.lower() != "terminate":
+                progress_event = public_progress.update(
+                    round_num,
+                    intention_text,
+                    streaming=False,
+                    before_step_id=round_step_map.get(round_num),
+                )
+                if progress_event:
+                    yield _sse_event(progress_event)
+                if round_num not in round_step_map:
+                    step_id, start_event = build_step(action, "Tool execution")
+                    round_step_map[round_num] = step_id
+                    yield start_event
+                yield step_meta(
+                    round_step_map[round_num],
+                    None,
+                    action,
+                    action_input,
+                    title=action,
+                    action_intention=intention_text,
+                )
+
+        elif event_type == "thinking_chunk":
+            # Financial progress already reports actual persisted work. Model
+            # text is not a tool step, especially while finishing a publication.
+            if react_state.get("financial_plan"):
+                continue
+            round_num = int(event.get("round") or (len(round_step_map) + 1))
+            delta_thinking = event.get("delta_thinking") or ""
+            delta_text = event.get("delta_text") or ""
+            if delta_text:
+                public_text_buffers[round_num] = (
+                    public_text_buffers.get(round_num, "") + delta_text
+                )
+                public_text = public_text_buffers[round_num]
+                if not event.get("public_text_stream"):
+                    public_text = react_public_intention(public_text)
+                progress_event = public_progress.update(
+                    round_num,
+                    public_text,
+                    streaming=True,
+                    before_step_id=round_step_map.get(round_num),
+                )
+                if progress_event:
+                    yield _sse_event(progress_event)
+
+            chunk = delta_thinking or delta_text
+            if chunk:
+                # Accumulate raw model text per round: glm-style text ReAct
+                # writes bare Action-Input JSON blobs (no ``Action Input:``
+                # label) that per-chunk regexes cannot strip, so cleaning
+                # must see across chunk boundaries. The safe prefix is
+                # monotonic, so diffing it yields clean thought deltas.
+                buffer = round_text_buffers.get(round_num, "") + chunk
+                round_text_buffers[round_num] = buffer
+                # Wait until it is decided whether the round opens with a
+                # "Thought:" marker; emitting raw marker characters before
+                # the strip kicks in would corrupt the diff offsets.
+                if (
+                    buffer
+                    and not buffer.startswith("Thought:")
+                    and "Thought:".startswith(buffer)
+                ):
+                    safe = ""
+                else:
+                    start_off = 0
+                    if buffer.startswith("Thought:"):
+                        start_off = re.match(r"Thought:\s*", buffer).end()
+                    safe = _thought_safe_prefix(buffer[start_off:])
+                prev_len = emitted_thought_len.get(round_num, 0)
+                clean_chunk = safe[prev_len:]
+                if clean_chunk:
+                    emitted_thought_len[round_num] = len(safe)
+                    if round_num not in pending_thoughts:
+                        pending_thoughts[round_num] = []
+                    pending_thoughts[round_num].append(clean_chunk)
+                    if round_num not in round_step_map:
+                        pending_step_id, pending_step_event = build_step(
+                            "Thinking"
+                            if react_state.get("_report_language") == "en"
+                            else "思考中",
+                            "Thought/Action/Observation",
+                        )
+                        round_step_map[round_num] = pending_step_id
+                        yield pending_step_event
+                    # Stream EVERY thinking delta (not just the one
+                    # that created the step) so the step card grows
+                    # live — matches the pi branch's behavior.
+                    yield step_chunk(round_step_map[round_num], "thought", clean_chunk)
+
+            # ── Native function calling: stream the terminate answer ──
+            # The final answer travels inside tool_calls[].function.arguments
+            # (terminate tool's ``output`` key), which the thought pipeline
+            # above never sees. Decode its JSON string value incrementally
+            # and forward it as ``final.chunk`` so the UI renders the answer
+            # token-by-token instead of waiting for the single-shot final.
+            if round_num not in text_terminate_emitted:
+                for tc_delta in event.get("delta_tool_calls") or []:
+                    tc_index = tc_delta.get("index", 0) or 0
+                    tc_name = (tc_delta.get("name") or "").strip().lower()
+                    delta_args = tc_delta.get("delta_arguments") or ""
+                    buf_key = (round_num, tc_index)
+                    if tc_name:
+                        native_args_names[buf_key] = tc_name
+                    if delta_args:
+                        native_args_buffers[buf_key] = (
+                            native_args_buffers.get(buf_key, "") + delta_args
+                        )
+                    if native_args_names.get(buf_key) != "terminate":
+                        intention_parts = []
+                        for key, args_text in native_args_buffers.items():
+                            if key[0] != round_num:
+                                continue
+                            intention = _extract_partial_json_string_value(
+                                args_text, "intention"
+                            ) or _extract_partial_json_string_value(args_text, "intent")
+                            if intention:
+                                intention_parts.append(intention)
+                        if intention_parts and not public_text_buffers.get(round_num):
+                            progress_event = public_progress.update(
+                                round_num,
+                                "\n".join(intention_parts),
+                                streaming=True,
+                                before_step_id=round_step_map.get(round_num),
+                            )
+                            if progress_event:
+                                yield _sse_event(progress_event)
+                        continue
+                    decoded = _extract_partial_json_string_value(
+                        native_args_buffers.get(buf_key, ""), "output"
+                    )
+                    prev_decoded = streamed_final_text.get(round_num, "")
+                    if decoded.startswith(prev_decoded):
+                        new_text = decoded[len(prev_decoded) :]
+                    else:
+                        new_text = decoded
+                    if new_text:
+                        streamed_final_text[round_num] = decoded
+                        chunk_event = _react_final_chunk_event(new_text, react_state)
+                        if chunk_event:
+                            yield chunk_event
+
+            # ── Text-mode ReAct: stream the terminate Action Input ──
+            # Models that ignore native tools write ``Action: terminate`` +
+            # ``Action Input: <answer>`` in plain text; stream the input
+            # suffix incrementally so these models get real streaming too.
+            if round_num not in streamed_final_text:
+                buffer = round_text_buffers.get(round_num, "")
+                marker = re.search(r"Action\s*:\s*terminate\b", buffer, re.IGNORECASE)
+                if marker:
+                    input_marker = re.search(
+                        r"Action\s*Input\s*:\s*", buffer[marker.end() :]
+                    )
+                    if input_marker:
+                        start = marker.end() + input_marker.end()
+                        decoded = buffer[start:]
+                        prev_text = text_terminate_emitted.get(round_num, "")
+                        if decoded.startswith(prev_text):
+                            new_text = decoded[len(prev_text) :]
+                        else:
+                            new_text = decoded
+                        if new_text:
+                            text_terminate_emitted[round_num] = decoded
+                            chunk_event = _react_final_chunk_event(
+                                new_text, react_state
+                            )
+                            if chunk_event:
+                                yield chunk_event
+
+        elif event_type == "act":
+            # Create step ONLY when action is confirmed
+            round_num = int(event.get("round") or (len(round_step_map) + 1))
+
+            action_output = event.get("action_output") or {}
+            thoughts = action_output.get("thoughts")
+            action = action_output.get("action")
+            if action:
+                action = canonical_tool(action)
+            action_input = action_output.get("action_input")
+            action_input_data = None
+            if action_input is not None:
+                if isinstance(action_input, str):
+                    try:
+                        action_input_data = json.loads(action_input)
+                    except Exception:
+                        action_input_data = action_input
+                else:
+                    action_input_data = action_input
+
+            # Skip step display for terminate action — its output will be
+            # sent as a streaming "final" event instead of a step card.
+            # Also skip emitting the thought for terminate since it's noise.
+            # Note: TerminateAction.run() sets terminate=True but does NOT
+            # set the action field, so we must check the terminate boolean.
+            is_terminate = action_output.get("terminate") or (
+                action
+                and action.lower() == "terminate"
+                and action_output.get("is_exe_success", True)
+            )
+            if is_terminate:
+                removed = public_progress.remove(round_num)
+                if removed:
+                    yield _sse_event(removed)
+                pending_thoughts.pop(round_num, [])
+                pending_action_intentions.pop(round_num, None)
+                pending_action_reasons.pop(round_num, None)
+                if round_num in round_step_map:
+                    _stale_id = round_step_map.pop(round_num)
+                    yield _sse_event({"type": "step.remove", "id": _stale_id})
+                # Termination alone does not prove any analysis/report task
+                # completed. Delivery is reconciled after verifying outcomes.
+                continue
+
+            # ── TodoWrite: emit plan.update SSE and show step card ──
+            if action and action.lower() == "todowrite":
+                pending_thoughts.pop(round_num, [])
+                pending_action_intentions.pop(round_num, None)
+                pending_action_reasons.pop(round_num, None)
+                # Extract todos from observation JSON
+                obs_text = action_output.get("observations") or action_output.get(
+                    "content"
+                )
+                todos_payload: List[Dict[str, str]] = []
+                if obs_text:
+                    try:
+                        obs_json = (
+                            json.loads(obs_text)
+                            if isinstance(obs_text, str)
+                            else obs_text
+                        )
+                        if isinstance(obs_json, dict):
+                            todos_payload = obs_json.get("__todos__", [])
+                    except Exception:
+                        pass
+                # Fallback: read from the closure variable
+                if not todos_payload and _todo_list:
+                    todos_payload = list(_todo_list)
+
+                todo_meta = task_plan_meta(todos_payload)
+                _td_total = todo_meta["total"]
+                _td_done = todo_meta["done"]
+                todo_state = todo_meta["state"]
+                _todo_step_title = (
+                    f"TODO::{todo_state}:{_td_done}/{_td_total}"
+                    if _td_total > 0
+                    else f"TODO::{todo_state}"
+                )
+
+                # Emit or update the session-level task-plan card.
+                # NOTE: Do NOT set phase — let it fall into the default
+                # "Execution Steps" group so todowrite cards appear inline
+                # alongside other action steps in chronological order.
+                #
+                # The lead agent calls todowrite repeatedly (create plan,
+                # update progress, complete plan). All calls must update the
+                # same card instead of creating TODO::init/progress/done cards.
+                if _todo_step_holder:
+                    todo_step_id = _todo_step_holder[0]
+                else:
+                    todo_step_id, _ = build_step(
+                        _todo_step_title,
+                        "todowrite",
+                    )
+                    _todo_step_holder.append(todo_step_id)
+                round_step_map[round_num] = todo_step_id
+                yield _sse_event(
+                    {
+                        "type": "step.start",
+                        "step": step,
+                        "id": todo_step_id,
+                        "title": _todo_step_title,
+                        "detail": "todowrite",
+                        "todo_meta": todo_meta,
+                    }
+                )
+
+                if not react_state.get("financial_plan"):
+                    yield _sse_event({"type": "plan.update", "tasks": todos_payload})
+                yield step_meta(
+                    round_step_map[round_num],
+                    None,
+                    action,
+                    None,
+                    _todo_step_title,
+                    todo_meta=todo_meta,
+                )
+                history_steps.append(
+                    {
+                        "id": round_step_map[round_num],
+                        "title": _todo_step_title,
+                        "detail": "todowrite",
+                        "thought": None,
+                        "action_intention": None,
+                        "action_reason": None,
+                        "action": action,
+                        "action_input": None,
+                        "outputs": [],
+                        "status": "done",
+                        "todo_meta": todo_meta,
+                    }
+                )
+                yield step_done(round_step_map[round_num])
+                continue
+
+            # Collect buffered thoughts for history persistence
+            # (already streamed to frontend via thinking_chunk handler)
+            buffered_thoughts = pending_thoughts.pop(round_num, [])
+            thought_text = None
+            if buffered_thoughts:
+                full_thought = "".join(buffered_thoughts)
+                full_thought = re.split(r"\n\s*Action\s*:", full_thought, maxsplit=1)[
+                    0
+                ].strip()
+                if full_thought.startswith("Thought:"):
+                    full_thought = full_thought[len("Thought:") :].strip()
+                if full_thought:
+                    thought_text = full_thought
+            action_intention = normalize_display_text(
+                action_output.get("action_intention")
+                or pending_action_intentions.pop(round_num, None)
+                or action_output.get("phase")
+            )
+            # derisk-style task preview: the first action's notion/intention is a
+            # one-time "接下来要做" overview shown to the user before execution.
+            if not task_plan_emitted and action_intention:
+                task_plan_emitted = True
+                yield _sse_event(
+                    {
+                        "type": "task.preview",
+                        "content": action_intention,
+                        "round": round_num,
+                    }
+                )
+            action_reason = normalize_display_text(
+                action_output.get("action_reason")
+                or pending_action_reasons.pop(round_num, None)
+            )
+            display_thought = (
+                normalize_display_text(thoughts or thought_text) or action_intention
+            )
+
+            # 解析失败轮次（如 native tool_calls 退回 XML 导致 "No valid ReAct
+            # step found"）：action 为空、无有效工具，跳过 step 展示（derisk 参考：
+            # 无效 action 不展示为噪音 step），仅清理提前创建的「思考中」占位。
+            if not action:
+                pending_thoughts.pop(round_num, [])
+                pending_action_intentions.pop(round_num, None)
+                pending_action_reasons.pop(round_num, None)
+                if round_num in round_step_map:
+                    _stale_id = round_step_map.pop(round_num)
+                    yield _sse_event({"type": "step.remove", "id": _stale_id})
+                continue
+
+            # Use the actual action name as the step title (Manus-style UI)
+            action_title = action or f"ReAct Round {round_num}"
+            if round_num in round_step_map:
+                # Step already exists (from thinking) - update title with same id
+                react_step_id = round_step_map[round_num]
+                updated_event = _sse_event(
+                    {
+                        "type": "step.start",
+                        "step": step,
+                        "id": react_step_id,
+                        "title": action_title,
+                        "detail": "Thought/Action/Observation",
+                    }
+                )
+                yield updated_event
+            else:
+                react_step_id, react_step_event = build_step(
+                    action_title,
+                    "Thought/Action/Observation",
+                )
+                round_step_map[round_num] = react_step_id
+                yield react_step_event
+
+            _record_visible_artifact_step_ids(
+                artifact_sink,
+                react_state,
+                action=action,
+                visible_step_id=react_step_id,
+            )
+
+            # --- History: create step record ---
+            action_input_str = None
+            if action_input is not None:
+                action_input_str = (
+                    action_input
+                    if isinstance(action_input, str)
+                    else json.dumps(action_input, ensure_ascii=False)
+                )
+            current_history_step = {
+                "id": react_step_id,
+                "title": action_title,
+                "detail": "Thought/Action/Observation",
+                "thought": display_thought,
+                "action_intention": action_intention,
+                "action_reason": action_reason,
+                "action": action,
+                "action_input": action_input_str,
+                "outputs": [],
+                "status": "running",
+            }
+
+            # Keep streamed observations on the same step in live view and history.
+            current_history_step, was_live = financial_execution.finish(
+                round_num, current_history_step
+            )
+
+            # Stream action code to frontend for right panel
+            # (code)
+            code_payload = None
+            if action == "code" and isinstance(action_input_data, dict):
+                code_payload = action_input_data.get("code")
+            if isinstance(code_payload, str) and code_payload.strip():
+                yield step_chunk(react_step_id, "code", code_payload)
+                if current_history_step is not None:
+                    current_history_step["outputs"].append(
+                        {"output_type": "code", "content": code_payload}
+                    )
+
+            # Emit thinking metadata
+            if thoughts or action or action_input:
+                step_action_input = None if action == "code" else action_input
+                yield step_meta(
+                    react_step_id,
+                    display_thought,
+                    action,
+                    step_action_input,
+                    action_title,
+                    action_intention=action_intention,
+                    action_reason=action_reason,
+                )
+
+            # Emit observation (action execution result)
+            observation_text = action_output.get("observations") or action_output.get(
+                "content"
+            )
+            status = "done" if action_output.get("is_exe_success", True) else "failed"
+            if observation_text:
+                raw_chunks = emit_tool_chunks(react_step_id, observation_text)
+                if raw_chunks:
+                    for chunk in raw_chunks:
+                        yield chunk
+                else:
+                    for chunk in chunk_text(str(observation_text), max_len=600):
+                        yield step_chunk(react_step_id, "text", chunk)
+                # --- History: collect the tool output for replay ---
+                if current_history_step is not None:
+                    parsed_obs = None
+                    if isinstance(observation_text, str):
+                        try:
+                            parsed_obs = json.loads(observation_text)
+                        except Exception:
+                            pass
+                    if isinstance(parsed_obs, dict) and isinstance(
+                        parsed_obs.get("chunks"), list
+                    ):
+                        for item in parsed_obs["chunks"]:
+                            if isinstance(item, dict):
+                                content = item.get("content")
+                                if isinstance(content, str):
+                                    content = content.strip()
+                                current_history_step["outputs"].append(
+                                    {
+                                        "output_type": item.get("output_type", "text"),
+                                        "content": content,
+                                    }
+                                )
+                    elif isinstance(observation_text, str) and observation_text:
+                        current_history_step["outputs"].append(
+                            {
+                                "output_type": "text",
+                                "content": observation_text,
+                            }
+                        )
+
+                # Citations are opt-in: the assembler accepts only explicitly
+                # supported knowledge tools and fails closed on malformed data.
+                if artifact_sink is None:
+                    final_answer_assembler.observe(
+                        action,
+                        action_input_data,
+                        observation_text,
+                        succeeded=status == "done",
+                    )
+
+            # Mark step as done and track as last completed
+            yield step_done(react_step_id, status)
+            report_task_completed = False
+            action_names = {name.strip().lower() for name in (action or "").split(",")}
+            if "generate_report" in action_names:
+                if react_state.get("_report_delivery_completed"):
+                    report_task_completed = reconcile_report_delivery(
+                        _todo_list, react_state
+                    )
+            if report_task_completed:
+                yield _sse_event({"type": "plan.update", "tasks": list(_todo_list)})
+            if (
+                status == "done"
+                and action
+                and "generate_report" not in action_names
+                and action.lower() != "todowrite"
+                and should_advance_todo(
+                    action, thought_text or thoughts, observation_text
+                )
+            ):
+                updated_todos = advance_todo_list()
+                if updated_todos and not react_state.get("financial_plan"):
+                    yield _sse_event({"type": "plan.update", "tasks": updated_todos})
+            # --- History: finalize step ---
+            if current_history_step is not None:
+                current_history_step["status"] = status
+                if not was_live:
+                    history_steps.append(current_history_step)
+                current_history_step = None
+
+    # A deadline can interrupt thinking or a tool before an act event arrives.
+    # Close those visible placeholders and retain their status for replay.
+    for progress_event in public_progress.finish_all():
+        yield _sse_event(progress_event)
+    recorded_step_ids = {step["id"] for step in history_steps}
+    if current_history_step is not None:
+        current_history_step["status"] = "failed"
+        history_steps.append(current_history_step)
+        recorded_step_ids.add(current_history_step["id"])
+        yield step_done(current_history_step["id"], "failed")
+        current_history_step = None
+    for pending_id in round_step_map.values():
+        if pending_id not in recorded_step_ids:
+            history_steps.append(
+                {
+                    "id": pending_id,
+                    "title": "Thinking"
+                    if react_state.get("_report_language") == "en"
+                    else "思考中",
+                    "detail": "Execution ended before the tool reported a result"
+                    if react_state.get("_report_language") == "en"
+                    else "执行提前结束，未收到工具完成结果",
+                    "outputs": [],
+                    "status": "failed",
+                }
+            )
+            yield step_done(pending_id, "failed")
+
+    for failure_event in financial_execution.fail_unfinished():
+        yield _sse_event(failure_event)
+
+    try:
+        reply = await agent_task
+    except Exception as e:
+        err_msg = f"React agent failed: {e}"
+        financial_tasks = interrupt_financial_progress(react_state)
+        if financial_tasks:
+            yield _sse_event({"type": "plan.update", "tasks": financial_tasks})
+        incomplete = generation_failure(react_state)
+        if incomplete:
+            yield _sse_event(incomplete)
+            err_msg = incomplete["message"]
+        elif react_state.get("dashboard_generation", {}).get("status") == "completed":
+            err_msg = "看板已校验并保存；后续模型说明未完成，可直接打开看板检查。"
+        if current_history_step is not None:
+            current_history_step["status"] = "failed"
+            history_steps.append(current_history_step)
+            yield step_done(current_history_step["id"], "failed")
+        if not dashboard_agent_mode:
+            from .tools.report_repair import render_saved_report
+
+            if await render_saved_report(
+                react_state, skills_dir, allow_unavailable_references=True
+            ):
+                err_msg = (
+                    "HTML 分析报告已复用现有产物生成。主流程执行中断：" + str(e)[:1000]
+                )
+        fail_running_subagent_history(subagent_history)
+        error_answer = AgentFinalAnswer(content=err_msg)
+        error_answer = await _finalize_turn_report_persistence(
+            dialogue=dialogue,
+            conv_id=conv_id,
+            user_input=user_input,
+            final_answer=error_answer,
+            artifact_sink=artifact_sink,
+            react_state=react_state,
+        )
+        error_payload = _build_react_history_payload(
+            final_content=err_msg,
+            steps=history_steps,
+            task_plan=react_state.get("financial_plan") or list(_todo_list),
+            generated_images=react_state.get("generated_images", []),
+            sub_agents=build_subagent_history_snapshot(subagent_history),
+            input_files=input_files_snapshot,
+            suite_reference=suite_reference,
+            suite_binding=suite_binding_snapshot,
+            citations=[],
+            report_id=error_answer.report_id,
+            report_run_id=error_answer.report_run_id,
+            report_status=error_answer.report_status,
+            dashboard_refs=react_state.get("dashboard_refs", []),
+            dashboard_generation_failure=incomplete,
+        )
+        terminal_events = _react_terminal_events(
+            storage_conv,
+            error_payload,
+            error_answer,
+            history_checkpoint,
+        )
+        for terminal_event in terminal_events:
+            yield terminal_event
+        return
+
+    execution_context = reply.get_dict_context()
+    stopped = not reply.success or (
+        reply.action_report and not reply.action_report.terminate
+    )
+    if stopped:
+        from .tools.report_repair import render_saved_report, save_execution_checkpoint
+
+        financial_tasks = interrupt_financial_progress(react_state)
+        if financial_tasks:
+            yield _sse_event({"type": "plan.update", "tasks": financial_tasks})
+        report_recovered = await render_saved_report(
+            react_state, skills_dir, allow_unavailable_references=True
+        )
+
+        execution_status = execution_context.get("execution_status", "incomplete")
+        report_error = react_state.get("_report_html_error")
+        if execution_status == "incomplete" and report_error:
+            execution_status = "report_failed"
+        execution_error = (
+            execution_context.get("execution_error")
+            or report_error
+            or (
+                reply.action_report.content
+                if reply.action_report and not reply.action_report.is_exe_success
+                else None
+            )
+            or (reply.content if not reply.action_report else "主流程未提交完整结果")
+        )
+        if str(execution_error).startswith(
+            ("TOOL_PROTOCOL_RETRY_EXHAUSTED:", "FINANCIAL_NO_PROGRESS:")
+        ):
+            execution_status = "failed"
+        status_label = {
+            "timeout": "运行超时",
+            "step_limit": "达到执行步数上限",
+            "failed": "执行失败",
+            "report_failed": "报告渲染失败",
+            "incomplete": "任务未完成",
+        }.get(execution_status, "任务未完成")
+        completed = [t["content"] for t in _todo_list if t.get("status") == "completed"]
+        remaining = [
+            t["content"]
+            for t in _todo_list
+            if t.get("status") not in {"completed", "cancelled"}
+        ]
+        snapshots = build_subagent_history_snapshot(subagent_history)
+        react_state["_report_execution_progress"] = {
+            "task_plan": list(_todo_list),
+            "sub_agents": [
+                {
+                    "name": a.get("name"),
+                    "status": a.get("status"),
+                    "result_summary": str(a.get("result") or "")[:600],
+                    "artifact_ids": [
+                        v["artifact_id"]
+                        for v in a.get("artifacts", [])
+                        if v.get("artifact_id")
+                    ],
+                }
+                for a in snapshots
+            ],
+            "execution_status": execution_status,
+            "execution_error": execution_error,
+        }
+        final_content = (
+            "任务未完成。"
+            if execution_status == "incomplete"
+            else f"任务未完成：{status_label}。"
+        ) + "已有执行结果已保留。"
+        if completed:
+            final_content += "\n已完成：" + "；".join(completed)
+        if remaining:
+            final_content += "\n待完成：" + "；".join(remaining)
+        partial = [
+            a.get("name", a.get("agent_id", "子任务"))
+            for a in snapshots
+            if a.get("status") == "partial"
+        ]
+        if partial:
+            final_content += "\n部分完成的子任务：" + "；".join(partial)
+        if execution_status == "failed" and execution_error:
+            final_content += "\n原因：" + str(execution_error)[:1000]
+        if report_recovered:
+            final_content += "\nHTML 分析报告已复用现有产物生成。"
+        else:
+            try:
+                await asyncio.to_thread(
+                    save_execution_checkpoint, react_state, str(execution_error)
+                )
+            except Exception:
+                logger.exception(
+                    "Unable to save execution checkpoint; recorded history and artifacts remain available"
+                )
+            if is_skill_mode and _skill_name == "skill-creator":
+                final_content += (
+                    "\n继续时应复用已创建的技能目录，补齐文件、测试和打包。"
+                )
+            else:
+                final_content += "\n继续时应复用现有产物，只补充缺失分析和报告。"
+    elif reply.action_report and reply.action_report.terminate:
+        raw_content = reply.action_report.content or ""
+        try:
+            final_content = extract_terminate_output(raw_content)
+        except ValueError:
+            final_content = "任务未完成：模型未返回有效的最终结果，请查看执行步骤。"
+    else:
+        final_content = reply.content or ""
+
+    presentation = react_state.get("_report_presentation")
+    if (
+        react_state.get("_report_html_attempted")
+        or react_state.get("_report_generation_requested")
+    ) and not _has_rendered_html_presentation(presentation):
+        report_error = (
+            react_state.get("_report_agent_failure")
+            or react_state.get("_report_html_error")
+            or "报告渲染未完成"
+        )
+        final_content = (
+            final_content + f"\nHTML 分析报告未生成。原因：{report_error}"
+            if stopped
+            else f"HTML 分析报告未生成。原因：{report_error}"
+        )
+    if artifact_sink is not None:
+        final_answer_assembler.observe_artifacts(
+            artifact_sink.snapshot(),
+            preferred_ids=[
+                artifact_id
+                for binding in react_state.get("_report_presentation_bindings", [])
+                for artifact_id in binding.get("artifact_ids", [])
+            ],
+        )
+
+    incomplete = generation_failure(react_state)
+    if incomplete:
+        yield _sse_event(incomplete)
+        final_content = incomplete["message"]
+    if not stopped:
+        final_content = finalize_financial_answer(final_content, react_state)
+    # A valid final response completes an explicit delivery task, never pending
+    # analysis or report work. Partial reports do not complete their report task.
+    if (
+        not stopped
+        and not incomplete
+        and reply.action_report
+        and reply.action_report.terminate
+        and final_content.strip()
+        and not final_content.startswith(("任务未完成", "HTML 分析报告未生成"))
+    ):
+        if react_state.get("_report_delivery_completed"):
+            reconcile_report_delivery(_todo_list, react_state)
+        complete_delivery_task(_todo_list, summary_delivered=True)
+    final_answer = final_answer_assembler.finalize(final_content)
+    final_answer = await _finalize_turn_report_persistence(
+        dialogue=dialogue,
+        conv_id=conv_id,
+        user_input=user_input,
+        final_answer=final_answer,
+        artifact_sink=artifact_sink,
+        react_state=react_state,
+    )
+
+    # Persist AI reply with structured history payload
+    history_payload = _build_react_history_payload(
+        final_content=final_answer.content,
+        steps=history_steps,
+        task_plan=react_state.get("financial_plan") or list(_todo_list),
+        generated_images=react_state.get("generated_images", []),
+        sub_agents=build_subagent_history_snapshot(subagent_history),
+        input_files=input_files_snapshot,
+        suite_reference=suite_reference,
+        suite_binding=suite_binding_snapshot,
+        citations=[citation.to_dict() for citation in final_answer.citations],
+        report_id=final_answer.report_id,
+        report_run_id=final_answer.report_run_id,
+        report_status=final_answer.report_status,
+        dashboard_refs=react_state.get("dashboard_refs", []),
+        dashboard_generation_failure=incomplete,
+    )
+    terminal_events = _react_terminal_events(
+        storage_conv,
+        history_payload,
+        final_answer,
+        history_checkpoint,
+    )
+    for terminal_event in terminal_events:
+        yield terminal_event

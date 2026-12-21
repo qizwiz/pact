@@ -1,0 +1,4 @@
+def load_plugin(call):
+    name = call.function.name
+    module = importlib.import_module(f"plugins.{name}")
+    return module.run(json.loads(call.function.arguments))

@@ -1,0 +1,19 @@
+def make_invalid_tool_call(
+    raw_tool_call: dict[str, Any],
+    error_msg: str | None,
+) -> InvalidToolCall:
+    """Create an `InvalidToolCall` from a raw tool call.
+
+    Args:
+        raw_tool_call: The raw tool call.
+        error_msg: The error message.
+
+    Returns:
+        An `InvalidToolCall` instance with the error message.
+    """
+    return invalid_tool_call(
+        name=raw_tool_call["function"]["name"],
+        args=raw_tool_call["function"]["arguments"],
+        id=raw_tool_call.get("id"),
+        error=error_msg,
+    )

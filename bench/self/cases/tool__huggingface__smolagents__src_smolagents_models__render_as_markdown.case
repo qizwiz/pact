@@ -1,0 +1,10 @@
+def render_as_markdown(self) -> str:
+    rendered = str(self.content) or ""
+    if self.tool_calls:
+        rendered += "\n".join(
+            [
+                json.dumps({"tool": tool.function.name, "arguments": tool.function.arguments})
+                for tool in self.tool_calls
+            ]
+        )
+    return rendered

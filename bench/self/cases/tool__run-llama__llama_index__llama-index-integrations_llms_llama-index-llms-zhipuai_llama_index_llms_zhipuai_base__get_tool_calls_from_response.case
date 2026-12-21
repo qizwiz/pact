@@ -1,0 +1,26 @@
+def get_tool_calls_from_response(
+    self,
+    response: "ChatResponse",
+    error_on_no_tool_call: bool = True,
+    **kwargs: Any,
+) -> List[ToolSelection]:
+    """Predict and call the tool."""
+    tool_calls = response.message.additional_kwargs.get("tool_calls", [])
+    if len(tool_calls) < 1:
+        if error_on_no_tool_call:
+            raise ValueError(
+                f"Expected at least one tool call, but got {len(tool_calls)} tool calls."
+            )
+        return []
+
+    tool_selections = []
+    for tool_call in tool_calls:
+        tool_selections.append(
+            ToolSelection(
+                tool_id=tool_call.id,
+                tool_name=tool_call.function.name,
+                tool_kwargs=json.loads(tool_call.function.arguments),
+            )
+        )
+
+    return tool_selections

@@ -1,0 +1,16 @@
+def _get_openai_tool_output_parser(
+    tool: dict[str, Any] | type[BaseModel] | Callable,
+    *,
+    first_tool_only: bool = False,
+) -> BaseOutputParser | BaseGenerationOutputParser:
+    if isinstance(tool, type) and is_basemodel_subclass(tool):
+        output_parser: BaseOutputParser | BaseGenerationOutputParser = (
+            PydanticToolsParser(tools=[tool], first_tool_only=first_tool_only)
+        )
+    else:
+        key_name = convert_to_openai_tool(tool)["function"]["name"]
+        output_parser = JsonOutputKeyToolsParser(
+            first_tool_only=first_tool_only,
+            key_name=key_name,
+        )
+    return output_parser

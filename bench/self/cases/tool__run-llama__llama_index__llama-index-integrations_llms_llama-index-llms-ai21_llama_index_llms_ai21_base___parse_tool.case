@@ -1,0 +1,17 @@
+def _parse_tool(self, tool_call: ToolCall) -> ToolSelection:
+    if not isinstance(tool_call, ToolCall):
+        raise ValueError("Invalid tool_call object")
+
+    if tool_call.type != "function":
+        raise ValueError(f"Unsupported tool call type: {tool_call.type}")
+
+    try:
+        argument_dict = parse_partial_json(tool_call.function.arguments)
+    except ValueError:
+        argument_dict = {}
+
+    return ToolSelection(
+        tool_id=tool_call.id,
+        tool_name=tool_call.function.name,
+        tool_kwargs=argument_dict,
+    )

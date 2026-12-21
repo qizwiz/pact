@@ -1,0 +1,35 @@
+def get_tool_calls_from_response(
+    self,
+    response: "AgentChatResponse",
+    error_on_no_tool_call: bool = True,
+) -> List[ToolSelection]:
+    """Predict and call the tool."""
+    tool_calls = response.message.additional_kwargs.get("tool_calls", [])
+
+    if len(tool_calls) < 1:
+        if error_on_no_tool_call:
+            raise ValueError(
+                f"Expected at least one tool call, but got {len(tool_calls)} tool calls."
+            )
+        else:
+            return []
+
+    tool_selections = []
+    for tool_call in tool_calls:
+        if not isinstance(tool_call, ChatCompletionsToolCall):
+            raise ValueError("Invalid tool_call object")
+        if tool_call.type != "function":
+            raise ValueError(
+                "Invalid tool type. Only `function` is supported but `{tool_call.type}` was received."
+            )
+        argument_dict = json.loads(tool_call.function.arguments)
+
+        tool_selections.append(
+            ToolSelection(
+                tool_id=tool_call.id,
+                tool_name=tool_call.function.name,
+                tool_kwargs=argument_dict,
+            )
+        )
+
+    return tool_selections

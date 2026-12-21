@@ -1,0 +1,26 @@
+def load_all_assistants(self):
+    base_path = 'configs/assistants'
+    self.load_tools()
+    tool_defs = {tool.function.name: tool.function.dict() for tool in self.tool_functions}
+
+    for assistant_dir in os.listdir(base_path):
+        if '__pycache__' in assistant_dir:
+            continue
+        assistant_config_path = os.path.join(base_path, assistant_dir, "assistant.json")
+        if os.path.exists(assistant_config_path):
+            try:
+                with open(assistant_config_path, "r") as file:
+                    assistant_config = json.load(file)[0]
+                    assistant_tools_names = assistant_config.get('tools', [])
+                    assistant_name = assistant_config.get('name', assistant_dir)
+                    assistant_tools = [tool for tool in self.tool_functions if tool.function.name in assistant_tools_names]
+
+                    log_flag = assistant_config.pop('log_flag', False)
+                    sub_assistants = assistant_config.get('assistants', None)
+                    planner = assistant_config.get('planner', 'sequential') #default is sequential
+                    print(f"Assistant '{assistant_name}' created.\n")
+                    asst_object = Assistant(name=assistant_name, log_flag=log_flag, instance=None, tools=assistant_tools, sub_assistants=sub_assistants, planner=planner)
+                    asst_object.initialize_history()
+                    self.assistants.append(asst_object)
+            except (IOError, json.JSONDecodeError) as e:
+                print(f"Error loading assistant configuration from {assistant_config_path}: {e}")

@@ -1,0 +1,52 @@
+def parse_response(
+    self,
+    response: Any,
+    response_model: type[BaseModel],
+    validation_context: dict[str, Any] | None = None,
+    strict: bool | None = None,
+    stream: bool = False,  # noqa: ARG002
+    is_async: bool = False,  # noqa: ARG002
+) -> Any:
+    """Parse parallel tool response."""
+    # Check for incomplete output
+    choices = getattr(response, "choices", None)
+    if not choices:
+        raise ResponseParsingError(
+            "No choices in OpenAI response",
+            mode=str(self.mode.value),
+            raw_response=response,
+        )
+    if choices[0].finish_reason == "length":
+        raise IncompleteOutputException(last_completion=response)
+
+    # Extract model types from response_model
+    type_registry: dict[str, type[BaseModel]] = ParallelModel(
+        cast(Any, response_model)
+    ).registry
+
+    results = []
+    tool_calls = choices[0].message.tool_calls
+    if not tool_calls:
+        raise ResponseParsingError(
+            "No tool calls in response",
+            mode="PARALLEL_TOOLS",
+            raw_response=response,
+        )
+    for tool_call in tool_calls:
+        name = tool_call.function.name
+        args = tool_call.function.arguments
+        model_class = model_for_tool_name(
+            type_registry,
+            name,
+            mode=self.mode,
+            raw_response=response,
+        )
+        results.append(
+            model_class.model_validate_json(
+                args,
+                context=validation_context,
+                strict=strict,
+            )
+        )
+
+    return iter(results)

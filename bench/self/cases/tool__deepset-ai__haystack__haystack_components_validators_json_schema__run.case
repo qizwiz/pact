@@ -1,0 +1,93 @@
+def run(
+    self, messages: list[ChatMessage], json_schema: dict[str, Any] | None = None, error_template: str | None = None
+) -> dict[str, list[ChatMessage]]:
+    """
+    Validates the last of the provided messages against the specified json schema.
+
+    If it does, the message is passed along the "validated" output. If it does not, the message is passed along
+    the "validation_error" output.
+
+    Schemas declaring an array type validate the complete array, including its item and length constraints.
+    Other schemas retain per-item validation for lists, including OpenAI function-call lists.
+    Malformed function-call objects are returned through the "validation_error" output.
+
+    :param messages: A list of ChatMessage instances to be validated. The last message in this list is the one
+        that is validated.
+    :param json_schema: A dictionary representing the [JSON schema](https://json-schema.org/)
+        against which the messages' content is validated. If not provided, the schema from the component init
+        is used.
+    :param error_template: A custom template string for formatting the error message in case of validation. If not
+        provided, the `error_template` from the component init is used.
+    :return:  A dictionary with the following keys:
+        - "validated": A list of messages if the last message is valid.
+        - "validation_error": A list of messages if the last message is invalid.
+    :raises ValueError: If `messages` is empty, if the last message has no text content, or if no JSON schema is
+        provided either in the `run` method or in the component init.
+    """
+    if not messages:
+        raise ValueError("The provided list of messages is empty.")
+
+    last_message = messages[-1]
+    if last_message.text is None:
+        raise ValueError(f"The provided ChatMessage has no text. ChatMessage: {last_message}")
+    if not is_valid_json(last_message.text):
+        return {
+            "validation_error": [
+                ChatMessage.from_user(
+                    f"The message '{last_message.text}' is not a valid JSON object. "
+                    f"Please provide only a valid JSON object in string format."
+                    f"Don't use any markdown and don't add any comment."
+                )
+            ]
+        }
+
+    last_message_content = json.loads(last_message.text)
+    json_schema = self.json_schema if json_schema is None else json_schema
+    error_template = error_template or self.error_template or self.default_error_template
+
+    if json_schema is None:
+        raise ValueError("Provide a JSON schema for validation either in the run method or in the component init.")
+    # fc payload is json object but subtree `parameters` is string - we need to convert to json object
+    # we need complete json to validate it against schema
+    last_message_json = self._recursive_json_to_object(last_message_content)
+    using_openai_schema: bool = self._is_openai_function_calling_schema(json_schema)
+    if using_openai_schema:
+        validation_schema = json_schema["parameters"]
+    else:
+        validation_schema = json_schema
+    try:
+        if using_openai_schema:
+            calls = last_message_json if isinstance(last_message_json, list) else [last_message_json]
+            for call in calls:
+                if (
+                    not isinstance(call, dict)
+                    or not isinstance(call.get("function"), dict)
+                    or "arguments" not in call["function"]
+                ):
+                    raise ValidationError(  # noqa: TRY301 - use the existing validation recovery handler
+                        'Expected a function call object of the form {"function": {"arguments": {...}}}, '
+                        "with the arguments matching the provided schema."
+                    )
+                validate(instance=call["function"]["arguments"], schema=validation_schema)
+        else:
+            schema_type = json_schema.get("type")
+            validates_array = schema_type == "array" or (isinstance(schema_type, list) and "array" in schema_type)
+            instances = (
+                last_message_json
+                if isinstance(last_message_json, list) and not validates_array
+                else [last_message_json]
+            )
+            for instance in instances:
+                validate(instance=instance, schema=validation_schema)
+
+        return {"validated": [last_message]}
+    except ValidationError as e:
+        error_path = " -> ".join(map(str, e.absolute_path)) if e.absolute_path else "N/A"
+        error_schema_path = " -> ".join(map(str, e.absolute_schema_path)) if e.absolute_schema_path else "N/A"
+
+        error_template = error_template or self.default_error_template
+
+        recovery_prompt = self._construct_error_recovery_message(
+            error_template, str(e), error_path, error_schema_path, validation_schema, failing_json=last_message.text
+        )
+        return {"validation_error": [ChatMessage.from_user(recovery_prompt)]}

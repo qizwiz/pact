@@ -1,0 +1,5 @@
+def dispatch(self, tool_call):
+    name = tool_call.function.name
+    if name not in self.exposed:
+        raise ValueError(name)
+    return getattr(self, name)(**json.loads(tool_call.function.arguments))

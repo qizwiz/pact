@@ -1,0 +1,67 @@
+def bind_tools(
+    self,
+    tools: Sequence[dict[str, Any] | type | Callable | BaseTool],
+    *,
+    tool_choice: dict | str | bool | None = None,
+    strict: bool | None = None,
+    **kwargs: Any,
+) -> Runnable[LanguageModelInput, AIMessage]:
+    """Bind tool-like objects to this chat model.
+
+    Client-side function tools require the Perplexity Responses (Agent) API:
+    construct the model with `use_responses_api=True` and a tool-capable
+    model such as `openai/gpt-5`. The `sonar` family does not support
+    client-side function tools.
+
+    Args:
+        tools: A list of tool definitions to bind to this chat model.
+            Supports any tool handled by
+            [convert_to_openai_tool][langchain_core.utils.function_calling.convert_to_openai_tool]
+            (Pydantic models, `TypedDict` classes, callables, `BaseTool`,
+            or OpenAI-format dicts), as well as Perplexity built-in tools such
+            as `{"type": "web_search"}`, which are passed through unchanged.
+        tool_choice: Which tool the model should use. Normalized here for API
+            parity with `langchain-openai` (a tool name, `"auto"`, `"none"`,
+            `"any"`/`"required"`/`True`, or an OpenAI-style dict) and stored
+            on the binding, but the Perplexity Responses (Agent) API does not
+            currently honor it: a non-empty `tool_choice` makes
+            `_to_responses_payload` raise `ValueError` at invoke time on the
+            Responses route. The restriction can be relaxed if Perplexity
+            adds `tool_choice` support.
+        strict: If `True`, the tool parameter schema is sent with `strict`
+            enabled. If `None` (default), the flag is omitted.
+        kwargs: Any additional parameters are passed directly to `bind`.
+    """
+    formatted_tools = [
+        tool
+        if isinstance(tool, dict) and _is_builtin_tool(tool)
+        else convert_to_openai_tool(tool, strict=strict)
+        for tool in tools
+    ]
+    if tool_choice:
+        tool_names = [
+            t["function"]["name"] if "function" in t else t.get("name")
+            for t in formatted_tools
+        ]
+        if isinstance(tool_choice, str):
+            if tool_choice in tool_names:
+                tool_choice = {
+                    "type": "function",
+                    "function": {"name": tool_choice},
+                }
+            # 'any' is not native to the OpenAI schema; map it to 'required'
+            # for parity with providers that use 'any'.
+            elif tool_choice == "any":
+                tool_choice = "required"
+        elif isinstance(tool_choice, bool):
+            tool_choice = "required"
+        elif isinstance(tool_choice, dict):
+            pass
+        else:
+            msg = (
+                "Unrecognized tool_choice type. Expected str, bool or dict. "
+                f"Received: {tool_choice}"
+            )
+            raise ValueError(msg)
+        kwargs["tool_choice"] = tool_choice
+    return super().bind(tools=formatted_tools, **kwargs)

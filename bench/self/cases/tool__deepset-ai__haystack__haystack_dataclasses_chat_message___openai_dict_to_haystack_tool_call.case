@@ -1,0 +1,9 @@
+def _openai_dict_to_haystack_tool_call(openai_tool_call: dict[str, Any]) -> ToolCall:
+    """Build a ToolCall from an OpenAI function call, parsing its arguments."""
+    if "function" not in openai_tool_call:
+        raise ValueError("Tool calls must contain the `function` field")
+    return ToolCall(
+        id=openai_tool_call.get("id"),
+        tool_name=openai_tool_call["function"]["name"],
+        arguments=_parse_openai_tool_call_arguments(openai_tool_call["function"].get("arguments")),
+    )

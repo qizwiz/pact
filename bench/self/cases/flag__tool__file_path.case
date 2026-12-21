@@ -1,0 +1,4 @@
+def read_file_tool(call, base):
+    path = json.loads(call.function.arguments)["path"]
+    with open(os.path.join(base, path)) as fh:
+        return fh.read()

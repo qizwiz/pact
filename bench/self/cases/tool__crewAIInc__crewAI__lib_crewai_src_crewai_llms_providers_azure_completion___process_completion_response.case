@@ -1,0 +1,99 @@
+def _process_completion_response(
+    self,
+    response: ChatCompletions,
+    params: AzureCompletionParams,
+    available_functions: dict[str, Any] | None = None,
+    from_task: Any | None = None,
+    from_agent: Any | None = None,
+    response_model: type[BaseModel] | None = None,
+) -> str | Any:
+    """Process completion response with usage tracking, tool execution, and events.
+
+    Args:
+        response: Chat completion response from Azure API
+        params: Completion parameters containing messages
+        available_functions: Available functions for tool calling
+        from_task: Task that initiated the call
+        from_agent: Agent that initiated the call
+        response_model: Pydantic model for structured output
+
+    Returns:
+        Response content or structured output
+    """
+    if not response.choices:
+        raise ValueError("No choices returned from Azure API")
+
+    choice = response.choices[0]
+    message = choice.message
+
+    usage = self._extract_azure_token_usage(response)
+    self._track_token_usage_internal(usage)
+
+    finish_reason, response_id = self._extract_finish_reason_and_id(response)
+
+    # Without available_functions, return tool_calls so the caller (executor) handles execution
+    if message.tool_calls and not available_functions:
+        self._emit_call_completed_event(
+            response=list(message.tool_calls),
+            call_type=LLMCallType.TOOL_CALL,
+            from_task=from_task,
+            from_agent=from_agent,
+            messages=params["messages"],
+            usage=usage,
+            finish_reason=finish_reason,
+            response_id=response_id,
+        )
+        return list(message.tool_calls)
+
+    if message.tool_calls and available_functions:
+        tool_call = message.tool_calls[0]  # Handle first tool call
+        if isinstance(tool_call, ChatCompletionsToolCall):
+            function_name = tool_call.function.name
+
+            try:
+                function_args = json.loads(tool_call.function.arguments)
+            except json.JSONDecodeError as e:
+                logging.error(f"Failed to parse tool arguments: {e}")
+                function_args = {}
+
+            result = self._handle_tool_execution(
+                function_name=function_name,
+                function_args=function_args,
+                available_functions=available_functions,
+                from_task=from_task,
+                from_agent=from_agent,
+            )
+
+            if result is not None:
+                return result
+
+    content = message.content or ""
+
+    if response_model and self.is_openai_model:
+        return self._validate_and_emit_structured_output(
+            content=content,
+            response_model=response_model,
+            params=params,
+            from_task=from_task,
+            from_agent=from_agent,
+            usage=usage,
+            finish_reason=finish_reason,
+            response_id=response_id,
+        )
+
+    content = self._apply_stop_words(content)
+
+    self._emit_call_completed_event(
+        response=content,
+        call_type=LLMCallType.LLM_CALL,
+        from_task=from_task,
+        from_agent=from_agent,
+        messages=params["messages"],
+        usage=usage,
+        finish_reason=finish_reason,
+        response_id=response_id,
+    )
+
+    return self._invoke_after_llm_call_hooks(
+        params["messages"], content, from_agent
+    )

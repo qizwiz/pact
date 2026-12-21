@@ -1,0 +1,5 @@
+def test_triage_agent_calls_correct_function(query, function_name):
+    tool_calls = run_and_get_tool_calls(triage_agent, query)
+
+    assert len(tool_calls) == 1
+    assert tool_calls[0]["function"]["name"] == function_name

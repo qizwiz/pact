@@ -1,0 +1,49 @@
+def load_all_assistants(self):
+    base_path = 'assistants'
+    tools_base_path = 'tools'
+
+    # Load individual tool definitions from the tools directory
+    tool_defs = {}
+    for tool_dir in os.listdir(tools_base_path):
+        if '__pycache__' in tool_dir:
+            continue
+        tool_dir_path = os.path.join(tools_base_path, tool_dir)
+        if os.path.isdir(tool_dir_path):
+            tool_json_path = os.path.join(tool_dir_path, 'tool.json')
+            if os.path.isfile(tool_json_path):
+                with open(tool_json_path, 'r') as file:
+                    # Assuming the JSON file contains a list of tool definitions
+                    tool_def = json.load(file)
+                    tool_defs[tool_def['function']['name']] = tool_def['function']
+    # Load assistants and their tools
+    for assistant_dir in os.listdir(base_path):
+        if '__pycache__' in assistant_dir:
+            continue
+        assistant_config_path = os.path.join(base_path, assistant_dir, "assistant.json")
+        if os.path.exists(assistant_config_path):
+            with open(assistant_config_path, "r") as file:
+                assistant_config = json.load(file)[0]
+
+                assistant_name = assistant_config.get('name', assistant_dir)
+                log_flag = assistant_config.pop('log_flag', False)
+
+                # List of tool names from the assistant's config
+                assistant_tools_names = assistant_config.get('tools', [])
+
+                # Build the list of tool definitions for this assistant
+                assistant_tools = [tool_defs[name] for name in assistant_tools_names if name in tool_defs]
+
+                # Create or update the assistant instance
+                existing_assistants = self.client.beta.assistants.list()
+                loaded_assistant = next((a for a in existing_assistants if a.name == assistant_name), None)
+
+                if loaded_assistant:
+                    assistant_tools = [{'type': 'function', 'function': tool_defs[name]} for name in assistant_tools_names if name in tool_defs]
+                    assistant_config['tools'] = assistant_tools
+                    assistant_config['name']=assistant_name
+
+                    loaded_assistant = self.client.beta.assistants.create(**assistant_config)
+                    print(f"Assistant '{assistant_name}' created.\n")
+
+                asst_object = Assistant(name=assistant_name, log_flag=log_flag, instance=loaded_assistant, tools=assistant_tools)
+                self.assistants.append(asst_object)

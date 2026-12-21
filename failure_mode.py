@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast as pyast
 import functools
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -3465,6 +3466,212 @@ JSON_LOADS_UNGUARDED = FailureMode(
 
 
 # ---------------------------------------------------------------------------
+# llm_tool_call_unvalidated — a model-chosen tool name or tool arguments reach a
+# dangerous operation (file path, module import, shell, eval/exec, SQL, network
+# URL, getattr) with no allowlist or validation in the function first.
+#
+#   name = call.function.name
+#   path = os.path.join("tools", name)          <- "../../x" walks out of tools/
+#   spec_from_file_location(name, path)         <- and imports what it finds
+#
+# Counts as validated: the value (or one derived from it) appears earlier in a
+# condition as `x in ALLOWED` / `x not in ...` / `x == "literal"`, or is passed to
+# a validator (model_validate, validate, fullmatch, match, parse_obj).
+# ---------------------------------------------------------------------------
+
+_TOOL_SINK_ATTRS = {
+    "join",  # os.path.join
+    "open",
+    "remove",
+    "unlink",
+    "rmtree",
+    "system",
+    "popen",
+    "run",
+    "call",
+    "Popen",
+    "check_output",
+    "spec_from_file_location",
+    "import_module",
+    "execute",
+    "executemany",
+    "get",
+    "post",
+    "put",
+    "delete",
+    "request",
+}
+_TOOL_SINK_MODULES = {
+    "os",
+    "os.path",
+    "shutil",
+    "subprocess",
+    "importlib",
+    "importlib.util",
+    "requests",
+    "httpx",
+}
+_TOOL_SINK_NAMES = {"eval", "exec", "compile", "__import__", "open", "getattr"}
+_VALIDATORS = {"model_validate", "validate", "fullmatch", "match", "parse_obj"}
+
+
+def _is_tool_source(n) -> bool:
+    """X.function.name / X.function.arguments, or X["function"]["name" | "arguments"]."""
+    if (
+        isinstance(n, pyast.Attribute)
+        and n.attr in ("name", "arguments")
+        and isinstance(n.value, pyast.Attribute)
+        and n.value.attr == "function"
+    ):
+        return True
+    if (
+        isinstance(n, pyast.Subscript)
+        and isinstance(n.slice, pyast.Constant)
+        and n.slice.value in ("name", "arguments")
+        and isinstance(n.value, pyast.Subscript)
+        and isinstance(n.value.slice, pyast.Constant)
+        and n.value.slice.value == "function"
+    ):
+        return True
+    return False
+
+
+def _tool_sink(call) -> bool:
+    f = call.func
+    if isinstance(f, pyast.Name):
+        return f.id in _TOOL_SINK_NAMES
+    if isinstance(f, pyast.Attribute) and f.attr in _TOOL_SINK_ATTRS:
+        owner = pyast.unparse(f.value)
+        if owner in _TOOL_SINK_MODULES:
+            return True
+        # cursor.execute(...) / conn.execute(...): SQL from the model. A sandbox
+        # executor's .execute(code=...) is the feature, not an injection.
+        return f.attr in ("execute", "executemany") and bool(
+            re.search(r"(cursor|conn|connection|db|session|engine)$", owner, re.I)
+        )
+    return False
+
+
+def _tainted_names(fn) -> set:
+    """Names that hold a model-chosen tool name or arguments, or values built from them."""
+    tainted: set = set()
+    changed = True
+    while changed:
+        changed = False
+        for n in pyast.walk(fn):
+            if isinstance(n, (pyast.Assign, pyast.AnnAssign)) and n.value is not None:
+                v = n.value
+                dirty = any(_is_tool_source(x) for x in pyast.walk(v)) or bool(
+                    _names_in(v) & tainted
+                )
+                if dirty:
+                    targets = n.targets if isinstance(n, pyast.Assign) else [n.target]
+                    for t in targets:
+                        for x in pyast.walk(t):
+                            if isinstance(x, pyast.Name) and x.id not in tainted:
+                                tainted.add(x.id)
+                                changed = True
+            elif isinstance(n, pyast.For):
+                if (
+                    bool(_names_in(n.iter) & tainted)
+                    or any(_is_tool_source(x) for x in pyast.walk(n.iter))
+                    or (
+                        isinstance(n.iter, pyast.Call)
+                        and isinstance(n.iter.func, pyast.Attribute)
+                        and n.iter.func.attr == "items"
+                        and bool(_names_in(n.iter.func.value) & tainted)
+                    )
+                ):
+                    for x in pyast.walk(n.target):
+                        if isinstance(x, pyast.Name) and x.id not in tainted:
+                            tainted.add(x.id)
+                            changed = True
+    return tainted
+
+
+def _validated(fn, tainted: set, before: int) -> set:
+    """Tainted names an allowlist test or a validator checks before line `before`."""
+    ok: set = set()
+    for n in pyast.walk(fn):
+        if getattr(n, "lineno", before) >= before:
+            continue
+        if isinstance(n, pyast.Compare) and any(
+            isinstance(op, (pyast.In, pyast.NotIn, pyast.Eq, pyast.NotEq))
+            for op in n.ops
+        ):
+            sides = [n.left] + list(n.comparators)
+            if any(isinstance(sd, pyast.Constant) for sd in sides) or any(
+                isinstance(op, (pyast.In, pyast.NotIn)) for op in n.ops
+            ):
+                ok |= _names_in(n.left) & tainted
+        if isinstance(n, pyast.Call):
+            f = n.func
+            fname = f.attr if isinstance(f, pyast.Attribute) else getattr(f, "id", "")
+            if fname in _VALIDATORS:
+                for a in list(n.args) + [k.value for k in n.keywords]:
+                    ok |= _names_in(a) & tainted
+    return ok
+
+
+@functools.lru_cache(maxsize=None)
+def _scan_file_llm_tool_call(path: str) -> list[FailureEvidence]:
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            source = fh.read()
+    except OSError:
+        return []
+    if "function" not in source:
+        return []
+    try:
+        tree = pyast.parse(source, filename=path)
+    except SyntaxError:
+        return []
+    results: list[FailureEvidence] = []
+    for fn in pyast.walk(tree):
+        if not isinstance(fn, (pyast.FunctionDef, pyast.AsyncFunctionDef)):
+            continue
+        tainted = _tainted_names(fn)
+        for n in pyast.walk(fn):
+            if not isinstance(n, pyast.Call) or not _tool_sink(n):
+                continue
+            used = set()
+            direct = False
+            for a in list(n.args) + [k.value for k in n.keywords]:
+                used |= _names_in(a) & tainted
+                direct = direct or any(_is_tool_source(x) for x in pyast.walk(a))
+            if not used and not direct:
+                continue
+            if used and not direct and used <= _validated(fn, tainted, n.lineno):
+                continue
+            results.append(
+                FailureEvidence(
+                    mode_name="llm_tool_call_unvalidated",
+                    file=path,
+                    line=n.lineno,
+                    call=pyast.unparse(n.func),
+                    message=(
+                        "a tool name or arguments chosen by the model reach "
+                        f"`{pyast.unparse(n.func)}` with no allowlist or validation "
+                        "first — a prompt injection can steer it"
+                    ),
+                )
+            )
+    return results
+
+
+LLM_TOOL_CALL_UNVALIDATED = FailureMode(
+    name="llm_tool_call_unvalidated",
+    description=(
+        "A model-chosen tool name or tool arguments reach a file path, import, "
+        "shell, eval/exec, SQL, network URL or getattr without an allowlist or "
+        "validation first. Prompt injection can steer what the agent touches."
+    ),
+    check=None,
+    file_check=_scan_file_llm_tool_call,
+)
+
+
+# ---------------------------------------------------------------------------
 # Failure mode: timeout_not_set
 #
 # Detects: requests.get/post/put/delete/patch/head/request() and the httpx
@@ -3660,6 +3867,7 @@ DEFAULT_MODES: list[FailureMode] = [
     SHEAF_LLM_UNGUARDED,
     LLM_RESPONSE_UNGUARDED_FLOW,
     JSON_LOADS_UNGUARDED,
+    LLM_TOOL_CALL_UNVALIDATED,
     TIMEOUT_NOT_SET,
     EAGER_ANY_GUARD,
 ]
@@ -3679,6 +3887,7 @@ _CACHED_SCANNERS = [
     _scan_file_sheaf_llm_unguarded,
     _scan_file_llm_response_flow,
     _scan_file_json_loads_unguarded,
+    _scan_file_llm_tool_call,
     _scan_file_timeout_not_set,
     _scan_file_eager_any_guard,
 ]

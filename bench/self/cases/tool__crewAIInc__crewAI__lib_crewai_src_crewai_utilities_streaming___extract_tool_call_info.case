@@ -1,0 +1,25 @@
+def _extract_tool_call_info(
+    event: LLMStreamChunkEvent,
+) -> tuple[StreamChunkType, ToolCallChunk | None]:
+    """Extract tool call information from an LLM stream chunk event.
+
+    Args:
+        event: The LLM stream chunk event to process.
+
+    Returns:
+        A tuple of (chunk_type, tool_call_chunk) where tool_call_chunk is None
+        if the event is not a tool call.
+    """
+    if event.tool_call:
+        return (
+            StreamChunkType.TOOL_CALL,
+            ToolCallChunk(
+                tool_id=event.tool_call.id,
+                tool_name=sanitize_tool_name(event.tool_call.function.name)
+                if event.tool_call.function.name
+                else None,
+                arguments=event.tool_call.function.arguments,
+                index=event.tool_call.index,
+            ),
+        )
+    return StreamChunkType.TEXT, None

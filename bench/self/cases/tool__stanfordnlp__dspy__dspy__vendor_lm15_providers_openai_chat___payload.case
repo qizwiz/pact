@@ -1,0 +1,242 @@
+def _payload(self, request: Request, stream: bool) -> dict[str, Any]:
+    check_message_media(request, dialect="openai_chat", provider=self.provider)
+    compat = self._compat_for(request.model)
+    # Streaming uses generated JSON, never the non-streamable trie driver.
+    # Check before building messages or invoking credentials, including on
+    # servers that would otherwise ignore response_format.
+    if stream or not self._scores_named_tokens(request.model):
+        if stream and self._judgments_via_token_scoring(request):
+            self._judgment_stream_policy(request)
+        else:
+            note_unmeasurable_probabilities(request, self.provider)
+    breakpoint_index = _cache_breakpoint_index(request, compat.cache_control)  # once: it may record
+    payload: dict[str, Any] = {
+        "model": request.model,
+        "messages": self._build_messages(request, compat, breakpoint_index=breakpoint_index),
+    }
+    if stream:
+        payload["stream"] = True
+        if compat.stream_usage == "include":
+            payload["stream_options"] = {"include_usage": True}
+    if request.config.max_tokens is not None:
+        payload[compat.max_tokens_field] = request.config.max_tokens
+    if request.config.temperature is not None:
+        payload["temperature"] = request.config.temperature
+    if request.config.top_p is not None:
+        payload["top_p"] = request.config.top_p
+    if request.config.top_k is not None:
+        # MAP-13: a sampling hint with no field on this wire; servers
+        # that take one do so through extensions.
+        adapt("config.top_k", "dropped",
+              "the Chat Completions wire has no top_k (Anthropic and Gemini carry it; servers "
+              "that accept it take it through extensions)",
+              asked=request.config.top_k, provider=self.provider)
+    for name in ("seed", "frequency_penalty", "presence_penalty"):
+        if getattr(request.config, name) is not None:
+            payload[name] = getattr(request.config, name)
+    if request.config.stop:
+        payload["stop"] = list(request.config.stop)
+    if request.config.logprobs is not None:
+        # Verified live 2026-09-01: logprobs=true alone returns chosen
+        # tokens only; top_logprobs adds the alternatives.
+        payload["logprobs"] = True
+        if request.config.logprobs > 0:
+            payload["top_logprobs"] = request.config.logprobs
+    if request.tools:
+        tools_wire: list[dict[str, Any]] = []
+        for tool in request.tools:
+            if isinstance(tool, FunctionTool):
+                function_payload: dict[str, Any] = {
+                    "name": tool.name,
+                    **tool_description(tool.description),
+                    "parameters": tool.parameters,
+                }
+                if compat.strict_tools == "include":
+                    function_payload["strict"] = False
+                tools_wire.append({"type": "function", "function": function_payload})
+            elif isinstance(tool, BuiltinTool):
+                tools_wire.append(self._builtin_tool_payload(tool, compat))
+        if tools_wire:
+            payload["tools"] = tools_wire
+    tool_choice = self._tool_choice_payload(request)
+    if tool_choice is not None:
+        tc = request.config.tool_choice
+        if compat.forced_tool_choice == "reject" and (tc.mode != "auto" or tc.allowed):
+            # The server documents tool_choice=auto only and ignores every
+            # other form without an error (Z.AI, live 2026-09-03: required
+            # → text answer, none → a tool call).  MAP-13: "none" and an
+            # allowlist have a client-side form — send no tools / only
+            # those tools — and are recorded; "required" cannot be forced
+            # and the program depends on the call (rule 4b): refused.
+            if tc.mode == "required":
+                raise UnsupportedFeatureError(
+                    f"{self.provider}: tool_choice mode='required' is silently ignored by this server "
+                    "(only 'auto' is honoured) and a forced call cannot be reproduced client-side",
+                    provider=self.provider, feature="config.tool_choice.mode",
+                )
+            if tc.mode == "none":
+                adapt("config.tool_choice.mode", "client_side",
+                      "this server ignores tool_choice='none'; no tools were sent, which is the same outcome",
+                      asked="none", applied="no tools sent", provider=self.provider)
+                payload.pop("tools", None)
+            else:
+                kept = [t for t in payload.get("tools", []) if t.get("function", {}).get("name") in tc.allowed]
+                adapt("config.tool_choice.allowed", "client_side",
+                      "this server ignores tool_choice allowlists; only the allowed tools were sent, "
+                      "which is what the allowlist means",
+                      asked=list(tc.allowed), applied=[t["function"]["name"] for t in kept], provider=self.provider)
+                payload["tools"] = kept
+            tool_choice = "auto"
+        payload["tool_choice"] = tool_choice
+    if request.config.tool_choice and request.config.tool_choice.parallel is not None:
+        payload["parallel_tool_calls"] = request.config.tool_choice.parallel
+    if request.config.response_format:
+        if compat.json_schema == "reject" and request.config.response_format["type"] != "json_object":
+            # The server accepts response_format.type=json_schema and
+            # ignores it (Z.AI, live 2026-09-03: HTTP 200, fenced JSON with
+            # keys the schema never named).  json_object is honoured.
+            adapt("config.response_format", "dropped",
+                  f"this server accepts response_format type {request.config.response_format['type']!r} "
+                  "and does not apply it; use {'type': 'json_object'} and describe the shape in the prompt",
+                  asked=request.config.response_format, provider=self.provider)
+        else:
+            # MAP-14: the judgment convention goes verbatim on the chat
+            # dialect (api.openai.com strict honours it, receipted
+            # 2026-09-17); a server that scores named tokens delivers
+            # probabilities through the trie driver, every other one
+            # answers with the pick only.
+            payload["response_format"] = _response_format_to_chat(request.config.response_format)
+    if request.config.reasoning:
+        reasoning = request.config.reasoning
+        if compat.thinking_format == "none":
+            # No reasoning dial on this server.  MAP-13: the dial is
+            # dropped and recorded — the model may reason at its own
+            # default and the tokens show in usage.  (The 2026-09-11
+            # refusal here rested on "ollama has no dial", which was a
+            # preset written without a receipt; Ollama maps
+            # reasoning_effort to `think` — THEORY.md §3.17.)
+            adapt("config.reasoning", "dropped",
+                  "this server has no reasoning dial on its wire (compat thinking_format='none'); "
+                  "the model reasons at its own default; pass the server's own knob through extensions",
+                  asked={"effort": reasoning.effort}, provider=self.provider)
+            reasoning = None
+        if reasoning is not None and reasoning.is_off and compat.reasoning_off == "lowest":
+            # The model cannot stop reasoning and this server accepts the
+            # off word and reasons anyway (compat reasoning_off): send the
+            # lowest level and say so (MAP-13 §4.2, xAI's rule).
+            lowest = cast(ReasoningEffort, compat.reasoning_efforts[0] if compat.reasoning_efforts else "low")
+            adapt("config.reasoning.effort", "substituted",
+                  "this model cannot stop reasoning and the server accepts 'none' and reasons anyway "
+                  "(a paid no-op); the lowest level was sent",
+                  asked="off", applied=lowest, provider=self.provider)
+            reasoning = replace(reasoning, effort=lowest)
+        if reasoning is not None and not reasoning.is_off:
+            # MAP-7: verbatim effort; no budget on this wire; summary
+            # levels are Responses-only; "auto" maps to the dialect's
+            # visibility knob where one exists (Groq include_reasoning).
+            if reasoning.thinking_budget is not None:
+                adapt("config.reasoning.thinking_budget", "dropped",
+                      "the Chat Completions wire has no thinking token budget; effort carries the intent",
+                      asked=reasoning.thinking_budget, provider=self.provider)
+            if reasoning.summary in ("concise", "detailed"):
+                adapt("config.reasoning.summary", "substituted",
+                      "the Chat Completions wire has no summary detail levels; 'auto' is what it shows",
+                      asked=reasoning.summary, applied="auto", provider=self.provider)
+                reasoning = replace(reasoning, summary="auto")
+            effort = reasoning.effort
+            if compat.reasoning_efforts is not None and effort not in compat.reasoning_efforts:
+                # MAP-13: clamp to the nearest declared level; the server
+                # would have accepted the word silently (Moonshot kimi-k3
+                # answered 200 to `medium` and to `bogus`, live 2026-09-03).
+                nearest = nearest_effort(effort, compat.reasoning_efforts)
+                adapt("config.reasoning.effort", "clamped",
+                      f"this server has no {effort!r} level (it accepts "
+                      f"{', '.join(compat.reasoning_efforts)}) and would have accepted the word silently",
+                      asked=effort, applied=nearest, provider=self.provider)
+                effort = nearest
+            if compat.builtin_tools == "groq" and reasoning.summary == "auto":
+                # Groq's visibility knob (MAP-7 rule 7): "parsed" returns
+                # the trace as message.reasoning.  Live 2026-09-02: Qwen
+                # 3.6's default leaks a raw <think> block into
+                # message.content; this is the wire's fix.  Qwen's dial
+                # accepts only none|default, so an effort word still
+                # fails loudly there — extensions={"reasoning_format":
+                # "parsed"} with reasoning absent is the documented door.
+                payload["reasoning_format"] = "parsed"
+            if compat.thinking_format == "reasoning_effort":
+                payload["reasoning_effort"] = effort
+            elif compat.thinking_format == "openrouter":
+                payload["reasoning"] = {"effort": effort}
+            elif compat.thinking_format == "deepseek":
+                payload["thinking"] = {"type": "enabled"}
+                payload["reasoning_effort"] = effort
+            elif compat.thinking_format == "kimi":
+                # Moonshot: the effort word alone, the field kimi-k3
+                # documents (guide--reasoning-effort.md).  A `thinking`
+                # object beside it is accepted (live 2026-09-03) but the
+                # docs say not to send it, and it would carry nothing.
+                # Stated trade-off: kimi-k2.6 has no levels and ignores
+                # the word silently (live 2026-09-03, still 44 reasoning
+                # tokens at `low`); the adapter does not sniff model
+                # names, so the docs say: do not set effort on K2.x.
+                payload["reasoning_effort"] = effort
+            elif compat.thinking_format == "qwen":
+                payload["enable_thinking"] = True
+            elif compat.thinking_format == "qwen_chat_template":
+                payload["chat_template_kwargs"] = {
+                    "enable_thinking": True,
+                    "preserve_thinking": True,
+                }
+        elif reasoning is not None:
+            # Explicit off must reach the wire; omission lets
+            # reasoning-by-default models spend hidden reasoning tokens
+            # (verified live 2026-09-01 on Groq: gpt-oss-20b spent 45
+            # reasoning tokens when the field was omitted).  Servers
+            # whose models cannot disable reasoning reject "none" with
+            # a clear 400 — loud failure over a silent paid no-op.
+            if compat.thinking_format == "reasoning_effort":
+                payload["reasoning_effort"] = "none"
+            elif compat.thinking_format == "openrouter":
+                payload["reasoning"] = {"enabled": False}
+            elif compat.thinking_format in ("deepseek", "kimi"):
+                # "kimi": the K2.x family's documented off switch; the
+                # docs say kimi-k3 "always reasons", but live 2026-09-03
+                # it honoured the object too (200, no reasoning_content,
+                # no reasoning_tokens) — pinned as moonshotai.reasoning_off.
+                payload["thinking"] = {"type": "disabled"}
+            elif compat.thinking_format == "qwen":
+                payload["enable_thinking"] = False
+            elif compat.thinking_format == "qwen_chat_template":
+                payload["chat_template_kwargs"] = {"enable_thinking": False}
+
+    # Prompt caching (MAP-6): off switch, key, retention, resource.
+    _cache_common_payload(request, payload, compat.cache_control, self.provider, breakpoint_index=breakpoint_index)
+
+    if compat.routing is not None:
+        payload["provider"] = compat.routing
+
+    # Promoted cross-provider knobs (changes/2026-09-01-extensions-burn-down):
+    # Chat Completions spellings — user_id rides the dialect's `user`
+    # field, or the server's own name when the compat says so (DeepSeek:
+    # `user_id`; Meta: `safety_identifier`, which supersedes `user` on
+    # that server — protocols--chat-completions.md). Servers that
+    # do not implement a field reject it themselves; the dialect adapter
+    # cannot know each compat server's support statically.
+    if request.config.service_tier is not None:
+        payload["service_tier"] = request.config.service_tier
+    if request.config.user_id is not None:
+        payload[compat.user_field] = request.config.user_id
+    if request.config.store is not None:
+        payload["store"] = request.config.store
+
+    if request.config.extensions:
+        reserved = {
+            "prompt_caching",
+            "cache",
+            "compat",
+            "openai_compat",
+            "openai_chat_compat",
+        }
+        passthrough = {k: v for k, v in request.config.extensions.items() if k not in reserved}
+        payload.update(passthrough)
+    return payload

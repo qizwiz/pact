@@ -1,0 +1,6 @@
+def handle(tool_calls, tools):
+    for call in tool_calls:
+        fn = tools.get(call.function.name)
+        if fn is None:
+            continue
+        fn(**json.loads(call.function.arguments))

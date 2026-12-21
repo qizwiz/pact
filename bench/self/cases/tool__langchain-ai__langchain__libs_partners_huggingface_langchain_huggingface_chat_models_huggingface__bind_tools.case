@@ -1,0 +1,59 @@
+def bind_tools(
+    self,
+    tools: Sequence[dict[str, Any] | type | Callable | BaseTool],
+    *,
+    tool_choice: dict | str | bool | None = None,
+    **kwargs: Any,
+) -> Runnable[LanguageModelInput, AIMessage]:
+    """Bind tool-like objects to this chat model.
+
+    Assumes model is compatible with OpenAI tool-calling API.
+
+    Args:
+        tools: A list of tool definitions to bind to this chat model.
+
+            Supports any tool definition handled by [`convert_to_openai_tool`][langchain_core.utils.function_calling.convert_to_openai_tool].
+        tool_choice: Which tool to require the model to call.
+            Must be the name of the single provided function or
+            `'auto'` to automatically determine which function to call
+            (if any), or a dict of the form:
+            {"type": "function", "function": {"name": <<tool_name>>}}.
+        **kwargs: Any additional parameters to pass to the
+            `langchain.runnable.Runnable` constructor.
+    """  # noqa: E501
+    formatted_tools = [convert_to_openai_tool(tool) for tool in tools]
+    if tool_choice is not None and tool_choice:
+        if len(formatted_tools) != 1:
+            msg = (
+                "When specifying `tool_choice`, you must provide exactly one "
+                f"tool. Received {len(formatted_tools)} tools."
+            )
+            raise ValueError(msg)
+        if isinstance(tool_choice, str):
+            if tool_choice == "any":
+                tool_choice = "required"
+            elif tool_choice not in ("auto", "none", "required"):
+                tool_choice = {
+                    "type": "function",
+                    "function": {"name": tool_choice},
+                }
+        elif isinstance(tool_choice, bool):
+            tool_choice = formatted_tools[0]
+        elif isinstance(tool_choice, dict):
+            if (
+                formatted_tools[0]["function"]["name"]
+                != tool_choice["function"]["name"]
+            ):
+                msg = (
+                    f"Tool choice {tool_choice} was specified, but the only "
+                    f"provided tool was {formatted_tools[0]['function']['name']}."
+                )
+                raise ValueError(msg)
+        else:
+            msg = (
+                f"Unrecognized tool_choice type. Expected str, bool or dict. "
+                f"Received: {tool_choice}"
+            )
+            raise ValueError(msg)
+        kwargs["tool_choice"] = tool_choice
+    return super().bind(tools=formatted_tools, **kwargs)

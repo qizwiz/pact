@@ -1,0 +1,3 @@
+def weather_tool(call):
+    city = json.loads(call.function.arguments)["city"]
+    return requests.get("https://api.example.com/weather", params={"q": city}, timeout=5).json()

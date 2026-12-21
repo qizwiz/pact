@@ -1,0 +1,22 @@
+def _extract_tool_call_json(self, response: Any) -> str:
+    """Extract JSON from tool call response.
+
+    Mistral returns tool call arguments as either a string or a dict,
+    so we need to handle both cases.
+    """
+    message = self._require_choice_message(response)
+    tool_calls = getattr(message, "tool_calls", None) or []
+    if not tool_calls:
+        # The model replied in prose instead of calling the tool (e.g.
+        # models that don't honor tool_choice="any", refusals, or
+        # OpenAI-compatible gateways). Raise a retryable parsing error so
+        # the retry machinery re-asks instead of crashing with TypeError.
+        raise ResponseParsingError(
+            "No tool calls found in Mistral response",
+            mode=self.mode.name,
+            raw_response=response,
+        )
+    args = tool_calls[0].function.arguments
+    if isinstance(args, dict):
+        return json.dumps(args)
+    return args

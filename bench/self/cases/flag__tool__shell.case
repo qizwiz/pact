@@ -1,0 +1,3 @@
+def run_tool(tool_call):
+    args = json.loads(tool_call.function.arguments)
+    return subprocess.run(args["command"], shell=True, capture_output=True).stdout

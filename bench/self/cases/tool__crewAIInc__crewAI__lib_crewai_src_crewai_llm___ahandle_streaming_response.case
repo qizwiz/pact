@@ -1,0 +1,226 @@
+async def _ahandle_streaming_response(
+    self,
+    params: dict[str, Any],
+    callbacks: list[Any] | None = None,
+    available_functions: dict[str, Any] | None = None,
+    from_task: Task | None = None,
+    from_agent: BaseAgent | None = None,
+    response_model: type[BaseModel] | None = None,
+) -> Any:
+    """Handle an async streaming response from the LLM.
+
+    Args:
+        params: Parameters for the completion call
+        callbacks: Optional list of callback functions
+        available_functions: Dict of available functions
+        from_task: Optional task object
+        from_agent: Optional agent object
+        response_model: Optional response model
+
+    Returns:
+        str: The complete response text
+    """
+    full_response = ""
+    chunk_count = 0
+
+    usage_info = None
+
+    accumulated_tool_args: defaultdict[int, AccumulatedToolArgs] = defaultdict(
+        AccumulatedToolArgs
+    )
+
+    params["stream"] = True
+    params["stream_options"] = {"include_usage": True}
+    response_id = None
+    # See sync sibling: incrementally track finish_reason/response_id so the
+    # usage-only final chunk doesn't wipe them.
+    stream_finish_reason: str | None = None
+    stream_response_id: str | None = None
+
+    try:
+        async for chunk in await litellm.acompletion(**params):
+            chunk_count += 1
+            chunk_content = None
+            if isinstance(chunk, ModelResponseBase):
+                response_id = chunk.id
+            elif isinstance(chunk, dict):
+                response_id = chunk.get("id")
+            else:
+                response_id = None
+
+            chunk_finish, chunk_id = self._extract_finish_reason_and_response_id(
+                chunk
+            )
+            if chunk_finish:
+                stream_finish_reason = chunk_finish
+            if chunk_id and not stream_response_id:
+                stream_response_id = chunk_id
+
+            try:
+                choices = None
+                if isinstance(chunk, dict) and "choices" in chunk:
+                    choices = chunk["choices"]
+                elif isinstance(chunk, ModelResponseStream):
+                    choices = chunk.choices
+
+                if isinstance(chunk, ModelResponseBase) and chunk.model_extra:
+                    chunk_usage = chunk.model_extra.get("usage")
+                    if chunk_usage is not None:
+                        usage_info = chunk_usage
+
+                if choices and len(choices) > 0:
+                    first_choice = choices[0]
+                    delta = None
+
+                    if isinstance(first_choice, dict):
+                        delta = first_choice.get("delta", {})
+                    elif isinstance(first_choice, LiteLLMStreamingChoices):
+                        delta = first_choice.delta
+
+                    if delta:
+                        if isinstance(delta, dict):
+                            chunk_content = delta.get("content")
+                        elif isinstance(delta, LiteLLMDelta):
+                            chunk_content = delta.content
+
+                        tool_calls: (
+                            list[
+                                ChatCompletionDeltaToolCall
+                                | ChatCompletionDeltaCustomToolCall
+                            ]
+                            | None
+                        ) = None
+                        if isinstance(delta, dict):
+                            tool_calls = delta.get("tool_calls")
+                        elif isinstance(delta, LiteLLMDelta):
+                            tool_calls = delta.tool_calls
+
+                        if tool_calls:
+                            for tool_call in tool_calls:
+                                if not isinstance(
+                                    tool_call, ChatCompletionDeltaToolCall
+                                ):
+                                    continue
+                                idx = tool_call.index
+                                if tool_call.function:
+                                    if tool_call.function.name:
+                                        accumulated_tool_args[
+                                            idx
+                                        ].function.name = tool_call.function.name
+                                    if tool_call.function.arguments:
+                                        accumulated_tool_args[
+                                            idx
+                                        ].function.arguments += (
+                                            tool_call.function.arguments
+                                        )
+
+            except (AttributeError, KeyError, IndexError, TypeError):
+                pass
+
+            if chunk_content:
+                full_response += chunk_content
+                crewai_event_bus.emit(
+                    self,
+                    event=LLMStreamChunkEvent(
+                        chunk=chunk_content,
+                        from_task=from_task,
+                        from_agent=from_agent,
+                        response_id=response_id,
+                        call_id=get_current_call_id(),
+                    ),
+                )
+
+        if callbacks and len(callbacks) > 0 and usage_info:
+            for callback in callbacks:
+                if isinstance(callback, TokenCalcHandler):
+                    callback.log_success_event(
+                        kwargs=params,
+                        response_obj={"usage": usage_info},
+                        start_time=0,
+                        end_time=0,
+                    )
+
+        if usage_info:
+            self._track_token_usage_internal(usage_info)
+
+        if accumulated_tool_args:
+            tool_calls_list: list[ChatCompletionDeltaToolCall] = [
+                ChatCompletionDeltaToolCall(
+                    index=idx,
+                    function=Function(
+                        name=tool_arg.function.name,
+                        arguments=tool_arg.function.arguments,
+                    ),
+                )
+                for idx, tool_arg in sorted(accumulated_tool_args.items())
+                if tool_arg.function.name
+            ]
+
+            if tool_calls_list:
+                if available_functions:
+                    result = self._handle_streaming_tool_calls(
+                        tool_calls=tool_calls_list,
+                        accumulated_tool_args=accumulated_tool_args,
+                        available_functions=available_functions,
+                        from_task=from_task,
+                        from_agent=from_agent,
+                        response_id=response_id,
+                    )
+                    if result is not None:
+                        return result
+                else:
+                    self._handle_emit_call_events(
+                        response=tool_calls_list,
+                        call_type=LLMCallType.TOOL_CALL,
+                        from_task=from_task,
+                        from_agent=from_agent,
+                        messages=params.get("messages"),
+                        usage=self._usage_to_dict(usage_info),
+                        finish_reason=stream_finish_reason,
+                        response_id=stream_response_id,
+                    )
+                    return tool_calls_list
+
+        usage_dict = self._usage_to_dict(usage_info)
+        finish_reason, response_id_last = (
+            stream_finish_reason,
+            stream_response_id,
+        )
+        self._handle_emit_call_events(
+            response=full_response,
+            call_type=LLMCallType.LLM_CALL,
+            from_task=from_task,
+            from_agent=from_agent,
+            messages=params.get("messages"),
+            usage=usage_dict,
+            finish_reason=finish_reason,
+            response_id=response_id_last,
+        )
+        return full_response
+
+    except LLMContextLengthExceededError:
+        raise
+    except Exception as e:
+        error_msg = str(e)
+        if LLMContextLengthExceededError._is_context_length_exceeded_error(e):
+            raise LLMContextLengthExceededError(error_msg) from e
+
+        if chunk_count == 0:
+            raise
+        if full_response:
+            finish_reason, response_id_last = (
+                stream_finish_reason,
+                stream_response_id,
+            )
+            self._handle_emit_call_events(
+                response=full_response,
+                call_type=LLMCallType.LLM_CALL,
+                from_task=from_task,
+                from_agent=from_agent,
+                messages=params.get("messages"),
+                usage=self._usage_to_dict(usage_info),
+                finish_reason=finish_reason,
+                response_id=response_id_last,
+            )
+            return full_response
+        raise

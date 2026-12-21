@@ -1,0 +1,32 @@
+def _ingest_tool_calls(provider: str, calls: Any, where: str) -> list[ToolCallPart]:
+    if not isinstance(calls, list):
+        raise TypeError(f"{where}.tool_calls must be an array")
+    out: list[ToolCallPart] = []
+    for index, call in enumerate(calls):
+        call = _ingest_object(call, f"{where}.tool_calls[{index}]")
+        call_where = f"{where}.tool_calls[{index}]"
+        kind = call.get("type", "function")
+        if kind != "function":
+            raise _ingest_unsupported(provider, f"{call_where} of type {kind!r}", "only function tool calls have a canonical part")
+        _ingest_only_keys(provider, call, frozenset({"id", "type", "function"}), call_where)
+        function = _ingest_object(call.get("function"), f"{call_where}.function")
+        _ingest_only_keys(provider, function, frozenset({"name", "arguments"}), f"{call_where}.function")
+        arguments = function.get("arguments", "{}")
+        if isinstance(arguments, str):
+            # The builder writes json.dumps(input); the inverse is exact, and
+            # a caller-authored string that is not a JSON object is malformed
+            # (the lenient parse_json_object is for PROVIDER output only).
+            try:
+                parsed = json.loads(arguments) if arguments else {}
+            except ValueError as exc:
+                raise ValueError(f"{call_where}.function.arguments is not JSON: {exc}") from None
+        else:
+            parsed = arguments
+        if not isinstance(parsed, dict):
+            raise ValueError(f"{call_where}.function.arguments must encode a JSON object")
+        out.append(ToolCallPart(
+            id=_ingest_str(call.get("id"), f"{call_where}.id"),
+            name=_ingest_str(function.get("name"), f"{call_where}.function.name"),
+            input=parsed,
+        ))
+    return out

@@ -1,0 +1,4 @@
+def query_tool(cursor, call):
+    q = json.loads(call["function"]["arguments"])["sql"]
+    cursor.execute(q)
+    return cursor.fetchall()

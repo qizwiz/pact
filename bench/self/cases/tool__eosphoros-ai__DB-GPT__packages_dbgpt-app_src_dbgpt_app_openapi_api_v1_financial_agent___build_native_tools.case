@@ -1,0 +1,12 @@
+def _build_native_tools(self):
+    tools = super()._build_native_tools()
+    if self._completion_phase():
+        return [t for t in tools if t["function"]["name"] == "terminate"]
+    report = self._pending_report()
+    if not report:
+        return tools
+    expected = next_action(report)
+    allowed = {expected["tool"], "read_financial_report"}
+    if expected["tool"] == "save_financial_topic":
+        allowed.add("get_financial_topic")
+    return [t for t in tools if t["function"]["name"] in allowed]

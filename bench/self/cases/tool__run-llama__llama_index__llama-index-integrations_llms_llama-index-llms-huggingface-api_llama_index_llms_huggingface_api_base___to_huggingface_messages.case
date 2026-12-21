@@ -1,0 +1,25 @@
+def _to_huggingface_messages(
+    self, messages: Sequence[ChatMessage]
+) -> List[Dict[str, Any]]:
+    hf_dicts = []
+    for m in messages:
+        hf_dicts.append(
+            {"role": m.role.value, "content": m.content if m.content else ""}
+        )
+        if m.additional_kwargs.get("tool_calls", []):
+            tool_call_dicts = []
+            for tool_call in m.additional_kwargs["tool_calls"]:
+                function_dict = {
+                    "name": tool_call.id,
+                    "arguments": tool_call.function.arguments,
+                }
+                tool_call_dicts.append(
+                    {"type": "function", "function": function_dict}
+                )
+
+            hf_dicts[-1]["tool_calls"] = tool_call_dicts
+
+        if m.role == MessageRole.TOOL:
+            hf_dicts[-1]["name"] = m.additional_kwargs.get("tool_call_id")
+
+    return hf_dicts

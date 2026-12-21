@@ -1,0 +1,36 @@
+def merge_streaming_tool_calls(
+    accumulated: Optional[List[Dict[str, Any]]],
+    deltas: Optional[List[Any]],
+) -> List[Dict[str, Any]]:
+    """Merge OpenAI-style streaming ``tool_calls`` deltas by index.
+
+    In a streaming response, each tool call is split across multiple delta
+    chunks: ``id`` and ``function.name`` usually appear only on the first
+    fragment, while ``function.arguments`` is concatenated across fragments.
+    This merges them into stable entries ordered by ``index``.
+    """
+    result: List[Dict[str, Any]] = list(accumulated) if accumulated else []
+    for delta in deltas or []:
+        index = int(_get_field(delta, "index", 0) or 0)
+        while len(result) <= index:
+            result.append(
+                {
+                    "id": None,
+                    "type": "function",
+                    "function": {"name": "", "arguments": ""},
+                }
+            )
+        entry = result[index]
+        delta_id = _get_field(delta, "id", None)
+        if delta_id:
+            entry["id"] = delta_id
+        fn = _get_field(delta, "function", None)
+        if fn is not None:
+            name = _get_field(fn, "name", None)
+            if name:
+                entry["function"]["name"] = name
+            args = _get_field(fn, "arguments", None) or ""
+            if isinstance(args, dict):
+                args = json.dumps(args, ensure_ascii=False)
+            entry["function"]["arguments"] += args
+    return result

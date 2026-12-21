@@ -1,0 +1,41 @@
+async def generate(
+    self,
+    request: ModelRequest,
+    message_converter: Optional[MessageConverter] = None,
+) -> ModelOutput:
+    import litellm
+
+    request = self.local_covert_message(request, message_converter)
+    messages = request.to_common_messages()
+    payload = self._build_request(request)
+    logger.info(
+        f"Send request to litellm, payload: {payload}\n\nmessages:\n{messages}"
+    )
+    try:
+        response = await litellm.acompletion(messages=messages, **payload)
+        message_obj = response.choices[0].message
+        text = message_obj.content
+        reasoning_content = getattr(message_obj, "reasoning_content", "") or ""
+        usage = response.usage.model_dump() if response.usage else None
+        tool_calls = None
+        raw_tool_calls = getattr(message_obj, "tool_calls", None) or None
+        if raw_tool_calls:
+            tool_calls = [
+                {
+                    "id": getattr(tl, "id", None),
+                    "type": getattr(tl, "type", "function"),
+                    "function": {
+                        "name": tl.function.name,
+                        "arguments": tl.function.arguments,
+                    },
+                }
+                for tl in raw_tool_calls
+            ]
+        return ModelOutput.build(
+            text, reasoning_content, usage=usage, tool_calls=tool_calls
+        )
+    except Exception as e:
+        return ModelOutput(
+            text=f"**LLMServer Generate Error, Please CheckErrorInfo.**: {e}",
+            error_code=1,
+        )

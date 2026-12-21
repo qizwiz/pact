@@ -1,0 +1,3 @@
+def calculator(call):
+    expr = json.loads(call.function.arguments)["expression"]
+    return eval(expr)

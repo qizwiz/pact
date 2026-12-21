@@ -1,0 +1,14 @@
+def _extract_tool_name(self, tool_call: Any) -> str:
+    """Extract tool name from various tool call formats."""
+    if hasattr(tool_call, "function"):
+        return sanitize_tool_name(tool_call.function.name)
+    if hasattr(tool_call, "function_call") and tool_call.function_call:
+        return sanitize_tool_name(tool_call.function_call.name)
+    if hasattr(tool_call, "name"):
+        return sanitize_tool_name(tool_call.name)
+    if isinstance(tool_call, dict):
+        func_info = tool_call.get("function", {})
+        return sanitize_tool_name(
+            func_info.get("name", "") or tool_call.get("name", "unknown")
+        )
+    return "unknown"
