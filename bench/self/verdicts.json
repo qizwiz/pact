@@ -1,0 +1,221 @@
+[
+ {
+  "group": 0,
+  "check": "bare_except",
+  "where": [
+   "test_pipeline.py:611"
+  ],
+  "a": [
+   "INTENDED",
+   "The handler carries the comment \"intentional \u2014 verifies oracle fallback\" and the test's docstring \"Script without 'import z3' is treated as invalid \u2014 falls through to LLM\" is checked by the following `assert called`, so the swallowed RuntimeError from the fake LLM is the expected outcome."
+  ],
+  "b": [
+   "INTENDED",
+   "The handler carries the comment \"intentional \u2014 verifies oracle fallback\" and the test then asserts `called`, matching its docstring \"Script without 'import z3' is treated as invalid \u2014 falls through to LLM\", so the swallowed error is the expected outcome being tested."
+  ],
+  "verdict": "INTENDED"
+ },
+ {
+  "group": 1,
+  "check": "bare_except",
+  "where": [
+   "constraint_graph.py:473"
+  ],
+  "a": [
+   "INTENDED",
+   "run_crosshair_purified is best-effort throughout (every failure path \"return []\" or `continue`, and the twin eval in step 2 uses `except Exception: continue`), while `_try_call` already records every exception the shadow function raises as a violation, so the swallowed case is only a Crosshair output line that cannot be eval'd back into arguments, which does not contradict the docstring's goal to \"find exception-raising paths\"."
+  ],
+  "b": [
+   "UNSURE",
+   "The docstring says the purpose is \"to find exception-raising paths in the data-structure logic\" and `_try_call` already records the target's own exceptions, but nothing stated says that Crosshair inputs that fail to `eval` should be dropped silently, which could hide missed paths, so intent does not settle it."
+  ],
+  "verdict": null
+ },
+ {
+  "group": 2,
+  "check": "json_loads_unguarded",
+  "where": [
+   "test_bench_gate.py:145",
+   "test_reduce.py:1341",
+   "test_pipeline.py:255",
+   "bench/self_scan.py:231",
+   "bench/self_scan.py:280",
+   "test_wild_scan.py:60",
+   "bench/wild_scan.py:240",
+   "bench/wild_scan.py:220",
+   "bench/judge.py:112",
+   "bench_gate.py:71",
+   "bench/wild_scan.py:200",
+   "bench/llm_choices/score.py:47",
+   "bench/grow.py:130",
+   "test_flow_guard.py:91",
+   "test_wild_scan.py:70"
+  ],
+  "a": [
+   "INTENDED",
+   "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped."
+  ],
+  "b": [
+   "INTENDED",
+   "Every member parses JSON that pact itself wrote (bench manifests whose labels \"come from how each case was made, never from a checker\", its own sites.json/groups.json, or its own `--json`/`to_json()` output inside tests such as \"test_to_json_is_valid\"), not LLM/API output, so a crash is a loud failure on broken internal state or a failing test."
+  ],
+  "verdict": "INTENDED"
+ },
+ {
+  "group": 3,
+  "check": "json_loads_unguarded",
+  "where": [
+   "bench/judge.py:202",
+   "bench/wild_scan.py:223",
+   "bench/grow.py:189"
+  ],
+  "a": [
+   "INTENDED",
+   "Each `json.loads(p.read_text()) if p.exists() else ...` reads a state file the same function writes back with `json.dumps` (ratchet.json in judge.main, manifest.json in wild_scan.add and grow.nightly), so the input is pact's own output rather than the \"LLM/API output\" the check worries about, and a crash on corrupt state stops the nightly job instead of silently resetting the ratchet."
+  ],
+  "b": [
+   "INTENDED",
+   "Each guarded load reads a state file the same code writes with `json.dumps` (judge's ratchet.json, grow's manifest \"known by construction\", wild_scan's bench manifest), not LLM/API output, and the `exists()` guard shows the only expected absence case is handled."
+  ],
+  "verdict": "INTENDED"
+ },
+ {
+  "group": 4,
+  "check": "json_loads_unguarded",
+  "where": [
+   "test_package_imports.py:84",
+   "test_pipeline.py:650",
+   "bench/self_scan.py:188"
+  ],
+  "a": [
+   "INTENDED",
+   "Two members are test helpers where an exception is the intended failure signal (_run's docstring \"return the parsed JSON result\" and its explicit AssertionError when none is found), and self_scan.run_pact first checks `out.returncode not in (0, 1) or not out.stdout.strip()` and raises SystemExit before parsing pact's own `--json` output."
+  ],
+  "b": [
+   "INTENDED",
+   "The loads parse output of pact's own processes where failure is meant to be loud: run_pact first checks returncode and raises \"pact failed\", and the test helpers (e.g. `_run`, \"Run a Z3 script string and return the parsed JSON result\") should fail the test on bad JSON."
+  ],
+  "verdict": "INTENDED"
+ },
+ {
+  "group": 5,
+  "check": "json_loads_unguarded",
+  "where": [
+   "test_bench_gate.py:146",
+   "bench/wild_scan.py:173"
+  ],
+  "a": [
+   "INTENDED",
+   "Both members read files produced by pact's own tooling (bench/grown ratchet.json and manifest.json in a test whose docstring is \"Every grown case a kept checker once got right must stay right\", and sites.json written by wild_scan's own extract step), so a loud crash on corrupt input is the desired behaviour, not an unhandled LLM/API response."
+  ],
+  "b": [
+   "INTENDED",
+   "The parsed files are pact's own outputs, e.g. wild_scan's docstring says `extract` writes \"OUT/sites.json (repo, commit, path, licence)\" which `merge` then reads, and the test asserts on that output, so this is not LLM/API JSON."
+  ],
+  "verdict": "INTENDED"
+ },
+ {
+  "group": 6,
+  "check": "json_loads_unguarded",
+  "where": [
+   "vrefactor.py:563"
+  ],
+  "a": [
+   "UNSURE",
+   "The --rules help says only \"JSONL of mined rules (one per line)\" and nothing in the docstrings or the 7 tests says how a malformed line should be handled, so it is not settled whether a traceback here (instead of the \"error: ...\" / return 2 that main uses for other bad input) is intended."
+  ],
+  "b": [
+   "UNSURE",
+   "The `--rules` help says only \"JSONL of mined rules (one per line)\" and nothing states how a malformed rules file should be handled (the CLI returns 2 for other bad input, while a bad rule line raises a traceback before any rewrite), so intent does not settle it."
+  ],
+  "verdict": null
+ },
+ {
+  "group": 7,
+  "check": "json_loads_unguarded",
+  "where": [
+   "bench/grow.py:193"
+  ],
+  "a": [
+   "INTENDED",
+   "The module docstring says grow.py builds cases from \"the bench's 15 original, all-safe functions\", i.e. it reads the bench's own checked-in manifest.json (BASE/manifest.json), which pact writes with json.dumps, not LLM/API output, so a crash on a corrupt bench is the right behaviour."
+  ],
+  "b": [
+   "INTENDED",
+   "grow.py reads the fixed bench/llm_choices manifest of \"the bench's 15 original, all-safe functions\" whose labels are \"known by construction\", a checked-in file pact owns rather than LLM/API output."
+  ],
+  "verdict": "INTENDED"
+ },
+ {
+  "group": 8,
+  "check": "json_loads_unguarded",
+  "where": [
+   "bench/propose.py:77"
+  ],
+  "a": [
+   "INTENDED",
+   "failing() parses the bench manifests (guarded by `.exists()`) that grow.py and wild_scan.py write with json.dumps, while the module docstring says model output is handled separately (\"Nothing the model writes is executed here\", parse_files/static_check), so this json.loads never sees LLM text."
+  ],
+  "b": [
+   "INTENDED",
+   "propose.failing reads the bench manifest only after an `exists()` check, and that manifest holds pact's own labelled cases (built by grow/wild_scan), not model output; the module says \"Nothing the model writes is executed here\"."
+  ],
+  "verdict": "INTENDED"
+ },
+ {
+  "group": 9,
+  "check": "subprocess_exit_code_unchecked",
+  "where": [
+   "enrich.py:1323",
+   "enrich.py:1339",
+   "test_pipeline.py:642",
+   "contract_encoder.py:137",
+   "hypothesis_generator.py:134",
+   "intent.py:721",
+   "constraint_graph.py:419",
+   "constraint_graph.py:120",
+   "pipeline.py:343"
+  ],
+  "a": [
+   "INTENDED",
+   "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering."
+  ],
+  "b": [
+   "INTENDED",
+   "Every member decides from the tool's output, not its exit code, and degrades explicitly, e.g. `_run_tlc` checks \"Model checking completed. No error has been found.\", `_run_z3_script` returns \"status\": \"unknown\" when \"Z3 script produced no output\", and Crosshair \"returns empty if none are present\"."
+  ],
+  "verdict": "INTENDED"
+ },
+ {
+  "group": 10,
+  "check": "subprocess_exit_code_unchecked",
+  "where": [
+   "trace_miner.py:428"
+  ],
+  "a": [
+   "INTENDED",
+   "The code sets `check=False` explicitly and the next lines say \"Tests may have failed but observations might still be written; if not, return empty\", matching the docstring's aim to mine invariants from the observations file regardless of the test suite's exit status."
+  ],
+  "b": [
+   "INTENDED",
+   "The comment \"Tests may have failed but observations might still be written; if not, return empty.\" shows a failing test run is expected and success is judged by whether obs.pkl exists, not by the exit code."
+  ],
+  "verdict": "INTENDED"
+ },
+ {
+  "group": 11,
+  "check": "subprocess_exit_code_unchecked",
+  "where": [
+   "bench/tournament.py:42"
+  ],
+  "a": [
+   "INTENDED",
+   "The helper forwards `check=check` with a default of `check=True` and returns the CompletedProcess, so a failing git raises unless a caller explicitly opts out and then gets the result back to inspect `.returncode`."
+  ],
+  "b": [
+   "INTENDED",
+   "The wrapper's own signature `def git(*args, cwd=REPO, check=True)` passes `check=check`, so the exit code is checked by default and callers that pass check=False get the CompletedProcess back to test `.returncode` themselves."
+  ],
+  "verdict": "INTENDED"
+ }
+]

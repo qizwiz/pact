@@ -1,0 +1,419 @@
+[
+ {
+  "check": "bare_except",
+  "template": "(Try (list (Expr (Call (Name id='verify_contract') (list) (list (keyword contract='test') (keyword function_source='def f(): pass') (keyword function_name='f') (keyword api_key='fake') (keyword preencoded_z3_script=\"print('no z3 import here')\"))))) (list (ExceptHandler name=None (Name id='Exception') (list (Pass)))) (list) (list))",
+  "size": 19,
+  "where": [
+   "test_pipeline.py:611"
+  ],
+  "use": [
+   "inline"
+  ],
+  "members": [
+   {
+    "file": "test_pipeline.py",
+    "line": 611,
+    "use": "inline",
+    "missing": "['`except Exception: pass` silently swallows all errors']"
+   }
+  ]
+ },
+ {
+  "check": "bare_except",
+  "template": "(Try (list (Assign (list (Name id='args')) (Call (Name id='eval') (list (JoinedStr (list (Constant value='(' kind=None) (FormattedValue conversion=-1 format_spec=None (Name id='args_src')) (Constant value=',)' kind=None))) (Name id='ns')) (list))) (Expr (Call (Name id='_try_call') (list (Name id='args_src') (Name id='args')) (list)))) (list (ExceptHandler name=None (Name id='Exception') (list (Pass)))) (list) (list))",
+  "size": 30,
+  "where": [
+   "constraint_graph.py:473"
+  ],
+  "use": [
+   "inline"
+  ],
+  "members": [
+   {
+    "file": "constraint_graph.py",
+    "line": 473,
+    "use": "inline",
+    "missing": "['`except Exception: pass` silently swallows all errors']"
+   }
+  ]
+ },
+ {
+  "check": "json_loads_unguarded",
+  "template": "(Assign (list ?1) (Call ?2 (list ?3) (list)))",
+  "size": 5,
+  "where": [
+   "test_bench_gate.py:145",
+   "test_reduce.py:1341",
+   "test_pipeline.py:255",
+   "bench/self_scan.py:231",
+   "bench/self_scan.py:280",
+   "test_wild_scan.py:60",
+   "bench/wild_scan.py:240",
+   "bench/wild_scan.py:220",
+   "bench/judge.py:112",
+   "bench_gate.py:71",
+   "bench/wild_scan.py:200",
+   "bench/llm_choices/score.py:47",
+   "bench/grow.py:130",
+   "test_flow_guard.py:91",
+   "test_wild_scan.py:70"
+  ],
+  "use": [
+   "read"
+  ],
+  "members": [
+   {
+    "file": "test_bench_gate.py",
+    "line": 145,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "test_reduce.py",
+    "line": 1341,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "test_pipeline.py",
+    "line": 255,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/self_scan.py",
+    "line": 231,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/self_scan.py",
+    "line": 280,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "test_wild_scan.py",
+    "line": 60,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/wild_scan.py",
+    "line": 240,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/wild_scan.py",
+    "line": 220,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/judge.py",
+    "line": 112,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench_gate.py",
+    "line": 71,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/wild_scan.py",
+    "line": 200,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/llm_choices/score.py",
+    "line": 47,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/grow.py",
+    "line": 130,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "test_flow_guard.py",
+    "line": 91,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "test_wild_scan.py",
+    "line": 70,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   }
+  ]
+ },
+ {
+  "check": "json_loads_unguarded",
+  "template": "(Assign (list ?1) (IfExp (Call (Attribute attr='exists' ?2) (list) (list)) (Call (Attribute attr='loads' (Name id='json')) (list (Call (Attribute attr='read_text' ?2) (list) (list))) (list)) ?3))",
+  "size": 16,
+  "where": [
+   "bench/judge.py:202",
+   "bench/wild_scan.py:223",
+   "bench/grow.py:189"
+  ],
+  "use": [
+   "read"
+  ],
+  "members": [
+   {
+    "file": "bench/judge.py",
+    "line": 202,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/wild_scan.py",
+    "line": 223,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/grow.py",
+    "line": 189,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   }
+  ]
+ },
+ {
+  "check": "json_loads_unguarded",
+  "template": "(Return (Call (Attribute attr='loads' (Name id='json')) (list ?1) (list)))",
+  "size": 6,
+  "where": [
+   "test_package_imports.py:84",
+   "test_pipeline.py:650",
+   "bench/self_scan.py:188"
+  ],
+  "use": [
+   "returned"
+  ],
+  "members": [
+   {
+    "file": "test_package_imports.py",
+    "line": 84,
+    "use": "returned",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "test_pipeline.py",
+    "line": 650,
+    "use": "returned",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/self_scan.py",
+    "line": 188,
+    "use": "returned",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   }
+  ]
+ },
+ {
+  "check": "json_loads_unguarded",
+  "template": "(Assign (list ?1) (DictComp (Subscript ?2 (Constant value='case' kind=None)) ?2 (list (comprehension is_async=0 ?2 (Call (Attribute attr='loads' (Name id='json')) (list (Call (Attribute attr='read_text' (BinOp ?3 (Div) ?4)) (list) (list))) (list)) (list)))))",
+  "size": 19,
+  "where": [
+   "test_bench_gate.py:146",
+   "bench/wild_scan.py:173"
+  ],
+  "use": [
+   "read"
+  ],
+  "members": [
+   {
+    "file": "test_bench_gate.py",
+    "line": 146,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   },
+   {
+    "file": "bench/wild_scan.py",
+    "line": 173,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   }
+  ]
+ },
+ {
+  "check": "json_loads_unguarded",
+  "template": "(Expr (Call (Attribute attr='append' (Name id='rules')) (list (Call (Attribute attr='loads' (Name id='json')) (list (Name id='line')) (list))) (list)))",
+  "size": 12,
+  "where": [
+   "vrefactor.py:563"
+  ],
+  "use": [
+   "dropped"
+  ],
+  "members": [
+   {
+    "file": "vrefactor.py",
+    "line": 563,
+    "use": "dropped",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   }
+  ]
+ },
+ {
+  "check": "json_loads_unguarded",
+  "template": "(Assign (list (Name id='seeds')) (ListComp (Name id='c') (list (comprehension is_async=0 (Name id='c') (Call (Attribute attr='loads' (Name id='json')) (list (Call (Attribute attr='read_text' (BinOp (Name id='BASE') (Div) (Constant value='manifest.json' kind=None))) (list) (list))) (list)) (list (Compare (Subscript (Name id='c') (Constant value='family' kind=None)) (list (Eq)) (list (Constant value='original' kind=None))))))))",
+  "size": 30,
+  "where": [
+   "bench/grow.py:193"
+  ],
+  "use": [
+   "read"
+  ],
+  "members": [
+   {
+    "file": "bench/grow.py",
+    "line": 193,
+    "use": "read",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   }
+  ]
+ },
+ {
+  "check": "json_loads_unguarded",
+  "template": "(For (Name id='c') (Call (Attribute attr='loads' (Name id='json')) (list (Call (Attribute attr='read_text' (BinOp (Name id='bench') (Div) (Constant value='manifest.json' kind=None))) (list) (list))) (list)) (list (Expr (Call (Attribute attr='append' (Name id='rows')) (list (Tuple (list (Name id='bench') (Name id='c')))) (list)))) (list))",
+  "size": 27,
+  "where": [
+   "bench/propose.py:77"
+  ],
+  "use": [
+   "inline"
+  ],
+  "members": [
+   {
+    "file": "bench/propose.py",
+    "line": 77,
+    "use": "inline",
+    "missing": "['json.loads() without try/except json.JSONDecodeError \u2014 LLM/API output is often invalid JSON; crashes with ValueError']"
+   }
+  ]
+ },
+ {
+  "check": "subprocess_exit_code_unchecked",
+  "template": "(Assign (list ?1) (Call (Attribute attr='run' (Name id='subprocess')) (list ?2) ?3))",
+  "size": 6,
+  "where": [
+   "enrich.py:1323",
+   "enrich.py:1339",
+   "test_pipeline.py:642",
+   "contract_encoder.py:137",
+   "hypothesis_generator.py:134",
+   "intent.py:721",
+   "constraint_graph.py:419",
+   "constraint_graph.py:120",
+   "pipeline.py:343"
+  ],
+  "use": [
+   "read"
+  ],
+  "members": [
+   {
+    "file": "enrich.py",
+    "line": 1323,
+    "use": "read",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   },
+   {
+    "file": "enrich.py",
+    "line": 1339,
+    "use": "read",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   },
+   {
+    "file": "test_pipeline.py",
+    "line": 642,
+    "use": "read",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   },
+   {
+    "file": "contract_encoder.py",
+    "line": 137,
+    "use": "read",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   },
+   {
+    "file": "hypothesis_generator.py",
+    "line": 134,
+    "use": "read",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   },
+   {
+    "file": "intent.py",
+    "line": 721,
+    "use": "read",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   },
+   {
+    "file": "constraint_graph.py",
+    "line": 419,
+    "use": "read",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   },
+   {
+    "file": "constraint_graph.py",
+    "line": 120,
+    "use": "read",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   },
+   {
+    "file": "pipeline.py",
+    "line": 343,
+    "use": "read",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   }
+  ]
+ },
+ {
+  "check": "subprocess_exit_code_unchecked",
+  "template": "(Expr (Call (Attribute attr='run' (Name id='subprocess')) (list (BinOp (List (list (Name id='python_exe') (Call (Name id='str') (list (Name id='runner_path')) (list)))) (Add) (Name id='pytest_args'))) (list (keyword arg='cwd' (Call (Name id='str') (list (Name id='root')) (list))) (keyword env=env) (keyword timeout=timeout) (keyword capture_output=True) (keyword check=False))))",
+  "size": 27,
+  "where": [
+   "trace_miner.py:428"
+  ],
+  "use": [
+   "dropped"
+  ],
+  "members": [
+   {
+    "file": "trace_miner.py",
+    "line": 428,
+    "use": "dropped",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   }
+  ]
+ },
+ {
+  "check": "subprocess_exit_code_unchecked",
+  "template": "(Return (Call (Attribute attr='run' (Name id='subprocess')) (list (List (list (Constant value='git' kind=None) (Starred (Name id='args'))))) (list (keyword cwd=cwd) (keyword check=check) (keyword capture_output=True) (keyword text=True))))",
+  "size": 15,
+  "where": [
+   "bench/tournament.py:42"
+  ],
+  "use": [
+   "returned"
+  ],
+  "members": [
+   {
+    "file": "bench/tournament.py",
+    "line": 42,
+    "use": "returned",
+    "missing": "['`subprocess.run(...)` exit code is not checked \u2014 use `check=True` to raise on failure, or test `.returncode` explicitly']"
+   }
+  ]
+ }
+]

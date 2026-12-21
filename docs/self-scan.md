@@ -20,3 +20,16 @@ Each group was then settled by reading the code around every member:
 So on its own code these three checks are almost all false alarms. Each false-alarm
 group is a rule for when to stay quiet: an exit code that is a result rather than a
 failure, JSON the program wrote itself, a flag passed as a variable.
+
+## Joined with intent farming (Dec 21)
+
+`self_scan.py prompts OUT` lays each group's members (whole function, and whether the
+result is read afterwards) next to pact intent's farm for each module: docstrings,
+TODO/NOTE comments, the tests that cover it, and its git history. Two reads answer
+each prompt without seeing each other, and `self_scan.py verdicts OUT` keeps only
+verdicts they agree on. On Dec 21, 10 of 12 groups settled, all INTENDED, citing the
+intent they relied on (for example trace_miner's own comment that tests may fail but
+still write observations). Two stayed open: the vrefactor rules file (both UNSURE:
+nothing states how a bad line should be handled) and a Crosshair probing loop (one
+INTENDED, one UNSURE). bench/self/ holds the settled members as labelled cases
+(QUIET: the check should stay silent), the seed set for teaching these checks.
