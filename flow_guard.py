@@ -30,6 +30,7 @@ never hide a read.
 from __future__ import annotations
 
 import ast
+import copy
 from pathlib import Path
 
 CATCHES = {
@@ -437,8 +438,110 @@ def atom_fn(t):
     return k, f
 
 
+
+
+def inline_table(mod):
+    """Module-level one-argument helpers whose whole body is `return <expr>`.
+
+    A call to one is replaced by its expression with the argument put in place of the
+    parameter, so an atom like `_has(x.choices)` is judged as `bool(x.choices)`. Only
+    names defined once in the file qualify, so nothing else can rebind them.
+    """
+    counts = {}
+
+    def bump(name):
+        counts[name] = counts.get(name, 0) + 1
+
+    for n in ast.walk(mod):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bump(n.name)
+        elif isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            bump(n.id)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            for a in n.names:
+                bump((a.asname or a.name).split(".")[0])
+        elif isinstance(n, (ast.Global, ast.Nonlocal)):
+            for name in n.names:
+                bump(name)
+    out = {}
+    for f in mod.body:
+        if not isinstance(f, ast.FunctionDef) or counts.get(f.name) != 1:
+            continue
+        a = f.args
+        if f.decorator_list or len(a.args) != 1 or a.posonlyargs or a.kwonlyargs:
+            continue
+        if a.vararg or a.kwarg or a.defaults:
+            continue
+        body = list(f.body)
+        if (
+            body
+            and isinstance(body[0], ast.Expr)
+            and isinstance(body[0].value, ast.Constant)
+            and isinstance(body[0].value.value, str)
+        ):
+            body = body[1:]
+        if len(body) == 1 and isinstance(body[0], ast.Return) and body[0].value:
+            out[f.name] = (a.args[0].arg, body[0].value)
+    return out
+
+
+class _Normalize(ast.NodeTransformer):
+    """Rewrite an atom to an equal-truth form that atom_fn can run.
+
+    (n := E) -> E            the walrus's value is E
+    getattr(E, "a"[, D]) -> E.a   same value whenever E has the attribute; when it
+                                  doesn't, `E.a[0]` fails anyway, not on an empty list
+    helper(E) -> its body    see inline_table
+    """
+
+    def __init__(self, helpers):
+        self.helpers = helpers
+        self.depth = 0
+
+    def visit_NamedExpr(self, n):
+        return self.visit(n.value)
+
+    def visit_Call(self, n):
+        n = self.generic_visit(n)
+        f = n.func
+        if not isinstance(f, ast.Name) or n.keywords:
+            return n
+        if (
+            f.id == "getattr"
+            and len(n.args) in (2, 3)
+            and isinstance(n.args[1], ast.Constant)
+            and isinstance(n.args[1].value, str)
+            and n.args[1].value.isidentifier()
+        ):
+            return ast.copy_location(
+                ast.Attribute(n.args[0], n.args[1].value, ast.Load()), n
+            )
+        if f.id in self.helpers and len(n.args) == 1 and self.depth < 4:
+            param, body = self.helpers[f.id]
+            arg = n.args[0]
+
+            class _Put(ast.NodeTransformer):
+                def visit_Name(self, m):
+                    if m.id == param:
+                        return copy.deepcopy(arg)
+                    return m
+
+            self.depth += 1
+            try:
+                return self.visit(_Put().visit(copy.deepcopy(body)))
+            finally:
+                self.depth -= 1
+        return n
+
+
+def normalize(t, helpers):
+    return _Normalize(helpers).visit(copy.deepcopy(t))
+
+
 class ExecFlow(Flow):
     """Flow, with each condition atom judged by running it on [] where possible."""
+
+    helpers: dict = {}
 
     def implied(self, t, pol, aliases):
         compound = isinstance(t, (ast.BoolOp, ast.NamedExpr)) or (
@@ -447,7 +550,7 @@ class ExecFlow(Flow):
         alias = isinstance(t, ast.Name) and t.id in aliases
         if not compound and not alias:
             try:
-                a = atom_fn(t)
+                a = atom_fn(normalize(t, self.helpers))
             except (SyntaxError, ValueError, RecursionError):
                 a = None
             if a is not None:
@@ -465,6 +568,7 @@ def check_source(source: str, filename: str = "<string>") -> list[dict]:
     """Every `X.choices[0]` read in source, with status safe | handled | unsafe."""
     mod = ast.parse(source, filename=filename)
     fl = ExecFlow(Summaries(mod))
+    fl.helpers = inline_table(mod)
     fl.module(mod)
     return [
         dict(line=n.lineno, code=ast.unparse(n)[:90], status=st, why=why)
