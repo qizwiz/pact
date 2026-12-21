@@ -1,0 +1,43 @@
+name: Repro in E2B
+
+# Runs repro's check on every case of a bench (default bench/wild) inside one E2B
+# sandbox with no internet, using the E2B_API_KEY secret. The copied third-party
+# functions run only in the sandbox, never on this runner. Started by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: "Bench folder, relative to the repo"
+        default: "bench/wild"
+
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pact
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "e2b>=2.3" python-dotenv z3-solver networkx
+      - name: Run every case in one sandbox
+        env:
+          E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+          BENCH: ${{ github.event.inputs.bench || 'bench/wild' }}
+        run: |
+          python -m pact.repro --bench "pact/$BENCH" --e2b repro.json | tee summary.json
+          python - <<'PY'
+          import json
+          for r in json.load(open("repro.json")):
+              print(r["label"], "R" if r.get("reproduced") else "-", r["case"][:70], ",".join(r.get("other", []))[:120])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repro
+          path: |
+            repro.json
+            summary.json

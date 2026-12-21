@@ -4,6 +4,7 @@ usage: python -m pact.repro SOURCE.py FUNCTION --out test_file.py   write the te
        python -m pact.repro SOURCE.py FUNCTION --confirm                run it now
        python -m pact.repro SOURCE.py FUNCTION --e2b                    run it in E2B
        python -m pact.repro --bench DIR                                 confirm a bench
+       python -m pact.repro --bench DIR --e2b OUT.json                  ... in E2B
 
 Where it runs: writing a test only reads the source. --e2b writes the test and runs
 it in a throwaway E2B sandbox with no internet (pact.sandbox), never on this machine. Confirming (--confirm, --bench,
@@ -218,6 +219,83 @@ def confirm(source: str, name: str | None = None):
     return False, None
 
 
+def diagnose(source: str, name: str | None = None) -> dict:
+    """confirm(), plus what the other explorations raised (type and line), for reports."""
+    ok, line = confirm(source, name)
+    other = []
+    fn = _function(source, name)
+    if fn is not None and not ok:
+        mod = ast.Module(body=[fn], type_ignores=[])
+        code = compile(ast.fix_missing_locations(mod), CASE_FILE, "exec")
+        for eq in (False, True):
+            for fill in (False, True):
+                Auto.EQ = eq
+                g = AutoGlobals()
+                try:
+                    exec(code, g)  # noqa: S102  one extracted function, stand-ins only
+                    args, kwargs = _args(fn, fill)
+                    _drive(g[fn.name](*args, **kwargs))
+                    other.append("returned")
+                except BaseException as e:  # noqa: BLE001  recorded, not raised
+                    tb = [
+                        f.lineno
+                        for f in traceback.extract_tb(e.__traceback__)
+                        if f.filename == CASE_FILE
+                    ]
+                    other.append(f"{type(e).__name__}@{tb[-1] if tb else '-'}")
+                finally:
+                    Auto.EQ = False
+    return {"reproduced": ok, "line": line, "other": sorted(set(other))}
+
+
+DRIVER = """import json, subprocess, sys
+for i in range(N):
+    try:
+        r = subprocess.run(
+            [sys.executable, "repro_one.py", "--one", f"cases/{i}.case"],
+            capture_output=True, text=True, timeout=30,
+        )
+        last = (r.stdout.strip().splitlines() or ["{}"])[-1]
+    except subprocess.TimeoutExpired:
+        last = json.dumps({"reproduced": False, "other": ["timeout"]})
+    print(json.dumps({"i": i, "r": json.loads(last)}), flush=True)
+"""
+
+
+def _e2b_bench(d: Path, out: Path) -> dict:
+    """Run diagnose() on every case of bench DIR inside one E2B sandbox, never here."""
+    from . import sandbox
+
+    man = json.loads((d / "manifest.json").read_text())
+    files = {"repro_one.py": Path(__file__).read_text()}
+    for i, c in enumerate(man):
+        files[f"cases/{i}.case"] = (d / "cases" / c["case"]).read_text()
+    files["driver.py"] = DRIVER.replace("range(N)", f"range({len(man)})")
+    r = sandbox.run_files(files, "python driver.py", timeout=1800)
+    got = {}
+    for line in r.stdout.splitlines():
+        try:
+            x = json.loads(line)
+            got[x["i"]] = x["r"]
+        except (ValueError, KeyError, TypeError):
+            continue
+    res = {"BUG": [0, 0], "SAFE": [0, 0]}
+    rows = []
+    for i, c in enumerate(man):
+        v = got.get(i) or {"reproduced": False, "other": ["no result"]}
+        res[c["label"]][0] += int(bool(v.get("reproduced")))
+        res[c["label"]][1] += 1
+        rows.append(dict(case=c["case"], label=c["label"], **v))
+    out.write_text(json.dumps(rows, indent=1) + "\n")
+    return {
+        "BUG reproduced": res["BUG"],
+        "SAFE raising": res["SAFE"],
+        "template": r.template,
+        "sandbox exit": r.exit_code,
+        "stderr tail": r.stderr[-300:],
+    }
+
+
 TEST_TEMPLATE = '''"""Failing test for an unguarded `choices[0]` read.
 
 Source: {where}
@@ -299,6 +377,13 @@ def bench(d: Path) -> dict:
 
 def main(argv=None):
     a = argv or sys.argv[1:]
+    if a[:1] == ["--one"]:  # inside the sandbox: one case, one JSON line
+        print(json.dumps(diagnose(Path(a[1]).read_text())))
+        return 0
+    if a[:1] == ["--bench"] and "--e2b" in a:
+        out = Path(a[a.index("--e2b") + 1])
+        print(json.dumps(_e2b_bench(Path(a[1]), out)))
+        return 0
     if a and a[0] == "--bench":
         r = bench(Path(a[1]))
         print(json.dumps({k: v for k, v in r.items() if k != "rows"}))

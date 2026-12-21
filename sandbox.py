@@ -73,6 +73,33 @@ def run_pytest(test_source: str, timeout: int = 300) -> RunResult:
         box.kill()
 
 
+def run_files(files: dict[str, str], cmd: str, timeout: int = 900) -> RunResult:
+    """Write FILES under /home/user/work in one sandbox with no internet, run CMD there."""
+    Sandbox = _sandbox_cls()
+    used = TEMPLATE
+    try:
+        box = Sandbox.create(template=TEMPLATE, timeout=timeout + 60)
+    except Exception:  # template missing: base image, nothing extra needed
+        used = "base"
+        box = Sandbox.create(timeout=timeout + 60)
+    try:
+        box.update_network({"allow_internet_access": False})
+        for path, text in files.items():
+            box.files.write(f"/home/user/work/{path}", text)
+        try:
+            r = box.commands.run(f"cd /home/user/work && {cmd}", timeout=timeout)
+            return RunResult(r.exit_code, r.stdout, r.stderr, used)
+        except Exception as e:  # the SDK raises on a non-zero exit
+            return RunResult(
+                getattr(e, "exit_code", 1),
+                getattr(e, "stdout", "") or "",
+                getattr(e, "stderr", "") or str(e),
+                used,
+            )
+    finally:
+        box.kill()
+
+
 def verify() -> bool:
     """E2B's check: create a sandbox, echo, print stdout and exit code, kill it."""
     Sandbox = _sandbox_cls()
