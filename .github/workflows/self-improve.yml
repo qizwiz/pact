@@ -1,6 +1,8 @@
 name: Nightly self-improvement
 
-# Each night a Claude Duet run grows tonight's cases, writes better versions of pact
+# Each night a Claude Duet run scans one unseen open-source repo for real cases
+# (bench/wild_scan.py; labels from two blind reads), grows tonight's cases, writes
+# better versions of pact
 # (any file, tests and cases included) as candidates/cand_<i>/response.md, and
 # force-pushes them, on top of main, to the branch self-improve/candidates. That push
 # starts this workflow, which needs no API key: it grows the same cases, unpacks the
@@ -62,6 +64,12 @@ jobs:
           python bench/propose.py candidates --from-responses
           # keeps the artifact rooted at the repo even with no candidates
           echo "$NIGHT" > candidates/night.txt
+      - name: Add tonight's real-code cases (files only; nothing runs)
+        if: github.event_name == 'push' || github.event.inputs.mode != 'api'
+        run: |
+          if [ -f candidates/wild/manifest.json ]; then
+            python bench/wild_scan.py add candidates/wild bench/wild
+          fi
       - name: Ask for candidates over the API (no model output is executed here)
         if: github.event.inputs.mode == 'api'
         env:
@@ -76,6 +84,7 @@ jobs:
           path: |
             candidates/
             bench/grown/
+            bench/wild/
           include-hidden-files: false
 
   judge:
@@ -96,8 +105,10 @@ jobs:
         with:
           name: proposals
           path: proposals
-      - name: Use tonight's grown cases
-        run: rm -rf bench/grown && cp -r proposals/bench/grown bench/grown
+      - name: Use tonight's grown and real-code cases
+        run: |
+          rm -rf bench/grown && cp -r proposals/bench/grown bench/grown
+          rm -rf bench/wild && cp -r proposals/bench/wild bench/wild
       - name: Judge candidates (model code runs here, with no secrets)
         run: python bench/judge.py proposals/candidates result --night "$(date -u +%Y%m%d)"
       - run: cat result/report.md >> "$GITHUB_STEP_SUMMARY"
@@ -105,6 +116,7 @@ jobs:
         run: |
           mkdir -p result/files/bench
           cp -r bench/grown result/files/bench/grown
+          cp -r bench/wild result/files/bench/wild
           cp result/ratchet.json result/files/bench/grown/ratchet.json
       - uses: actions/upload-artifact@v4
         with:

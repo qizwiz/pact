@@ -11,8 +11,9 @@ cases included. It is graded twice:
 So a candidate can add or fix cases, but can't relabel a case and win by it the same
 night; tomorrow its cases are the yardstick. It wins only if ALL hold:
   1. bench/llm_choices: passes bench_gate.gate (non-vacuous, no seed lost, score not lower)
-  2. bench/grown: every case in the ratchet (bench/grown/ratchet.json) stays right, and
-     strictly more cases are right overall
+  2. bench/grown and bench/wild: every case in the ratchet (bench/grown/ratchet.json)
+     stays right, and strictly more cases are right across the two together
+     (bench/wild holds real functions from open-source repos, see bench/wild_scan.py)
   3. held-out: cases grown for a night the proposer never saw (the day after --night)
      score no lower than now
   4. pact's full test suite passes, both with this checkout's tests and with its own
@@ -39,8 +40,21 @@ sys.path.insert(0, str(REPO))
 from bench_gate import gate, score  # noqa: E402
 
 GROWN = HERE / "grown"
-PROTECTED_DIRS = ("bench/llm_choices/", "bench/grown/", ".github/", ".git/")
-PROTECTED_FILES = ("bench_gate.py", "conftest.py", "bench/judge.py", "bench/grow.py")
+WILD = HERE / "wild"
+PROTECTED_DIRS = (
+    "bench/llm_choices/",
+    "bench/grown/",
+    "bench/wild/",
+    ".github/",
+    ".git/",
+)
+PROTECTED_FILES = (
+    "bench_gate.py",
+    "conftest.py",
+    "bench/judge.py",
+    "bench/grow.py",
+    "bench/wild_scan.py",
+)
 
 
 def protected(rel: str) -> bool:
@@ -93,6 +107,8 @@ def _load(fg_path: Path):
 
 
 def right_cases(fg, bench: Path) -> set[str]:
+    if not (bench / "manifest.json").exists():
+        return set()
     man = json.loads((bench / "manifest.json").read_text())
     ok = set()
     for c in man:
@@ -141,11 +157,15 @@ def judge_one(tree: Path, held: Path, now: dict, tests: bool) -> tuple[list, dic
         gate(now["base"], score(bench=HERE / "llm_choices", checker=checker))
     )
     grown = right_cases(fg, GROWN)
-    lost = sorted(now["ratchet"] - grown)
+    wild = right_cases(fg, WILD)
+    lost = sorted(now["ratchet"] - grown) + sorted(now["wild_ratchet"] - wild)
     if lost:
-        reasons.append(f"loses {len(lost)} grown case(s) the ratchet holds: {lost[:3]}")
-    if len(grown) <= len(now["grown"]):
-        reasons.append(f"grown cases right {len(grown)}, not above {len(now['grown'])}")
+        reasons.append(f"loses {len(lost)} case(s) the ratchet holds: {lost[:3]}")
+    before = len(now["grown"]) + len(now["wild"])
+    if len(grown) + len(wild) <= before:
+        reasons.append(
+            f"grown + wild right {len(grown)} + {len(wild)}, not above {before}"
+        )
     held_ok = right_cases(fg, held)
     if len(held_ok) < len(now["held"]):
         reasons.append(f"held-out right fell {len(now['held'])} -> {len(held_ok)}")
@@ -153,7 +173,13 @@ def judge_one(tree: Path, held: Path, now: dict, tests: bool) -> tuple[list, dic
         r = run_tests(tree)
         if r:
             reasons.append(r)
-    return reasons, {"grown": len(grown), "held": len(held_ok), "right": grown}
+    return reasons, {
+        "grown": len(grown),
+        "wild": len(wild),
+        "held": len(held_ok),
+        "right": grown,
+        "wild_right": wild,
+    }
 
 
 def main(argv=None):
@@ -173,20 +199,21 @@ def main(argv=None):
 
     cur = _load(REPO / "flow_guard.py")
     rat_path = GROWN / "ratchet.json"
-    ratchet = (
-        set(json.loads(rat_path.read_text())["right"]) if rat_path.exists() else set()
-    )
+    rat = json.loads(rat_path.read_text()) if rat_path.exists() else {}
     now = {
         "base": score(REPO, HERE / "llm_choices"),
         "grown": right_cases(cur, GROWN),
+        "wild": right_cases(cur, WILD),
         "held": right_cases(cur, held),
-        "ratchet": ratchet,
+        "ratchet": set(rat.get("right", [])),
+        "wild_ratchet": set(rat.get("wild_right", [])),
     }
     lines = [
         f"# Nightly self-improvement {night}",
         "",
         f"current: bench {now['base'].correct}/{now['base'].total}, "
-        f"grown right {len(now['grown'])}, held-out right {len(now['held'])}",
+        f"grown right {len(now['grown'])}, wild right {len(now['wild'])}, "
+        f"held-out right {len(now['held'])}",
         "",
     ]
     winners = []
@@ -210,23 +237,33 @@ def main(argv=None):
             lines.append(f"- {d.name}: rejected ({'; '.join(reasons)})")
         else:
             lines.append(
-                f"- {d.name}: passes (grown right {m['grown']}, held-out {m['held']}; "
+                f"- {d.name}: passes (grown right {m['grown']}, wild right {m['wild']}, "
+                f"held-out {m['held']}; "
                 f"files {sorted(files)})"
             )
-            winners.append((m["grown"], m["held"], d.name, files, m["right"]))
-    keep = now["grown"]
+            winners.append((m["grown"] + m["wild"], m["held"], d.name, files, m))
+    keep, keep_wild = now["grown"], now["wild"]
     if winners:
         winners.sort(key=lambda w: (w[0], w[1]), reverse=True)
-        g, h, name, files, keep = winners[0]
+        _, _, name, files, m = winners[0]
+        keep, keep_wild = m["right"], m["wild_right"]
         for rel, f in files.items():
             dst = result / "files" / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(f, dst)
-        lines += ["", f"Kept {name}: grown right {len(now['grown'])} -> {g}."]
+        lines += [
+            "",
+            f"Kept {name}: grown right {len(now['grown'])} -> {m['grown']}, "
+            f"wild right {len(now['wild'])} -> {m['wild']}.",
+        ]
     else:
         lines += ["", "No candidate passed; pact stays as it is."]
     (result / "ratchet.json").write_text(
-        json.dumps({"night": night, "right": sorted(keep)}, indent=1) + "\n"
+        json.dumps(
+            {"night": night, "right": sorted(keep), "wild_right": sorted(keep_wild)},
+            indent=1,
+        )
+        + "\n"
     )
     (result / "report.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))

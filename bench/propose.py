@@ -64,14 +64,20 @@ def static_check(files: dict[str, str]) -> list[str]:
     return []
 
 
-def failing(bench: Path, root: Path, limit: int = 8):
+def failing(benches, root: Path, limit: int = 8):
     fg_path = root / "flow_guard.py"
     spec = importlib.util.spec_from_file_location("_fg_now", fg_path)
     fg = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fg)
-    man = json.loads((bench / "manifest.json").read_text())
+    if isinstance(benches, Path):
+        benches = [benches]
+    rows = []
+    for bench in benches:
+        if (bench / "manifest.json").exists():
+            for c in json.loads((bench / "manifest.json").read_text()):
+                rows.append((bench, c))
     bad = []
-    for c in man:
+    for bench, c in rows:
         src = (bench / "cases" / c["case"]).read_text()
         flagged = any(r["status"] == "unsafe" for r in fg.check_source(src))
         if flagged != (c["label"] == "BUG"):
@@ -95,6 +101,9 @@ Each case's label is known by construction:
   report no read as "unsafe".
 - BUG: some read can run on an empty list. The checker must report at least one read
   as "unsafe".
+Families starting `wild-` are real functions from open-source repos, labelled by two
+independent reads that had to agree (bench/wild/LABELING.md); the rest are grown by
+construction. Both count.
 
 Rules for your answer:
 - You may change or add ANY file in the pact repo (file list below). For each file,
@@ -169,10 +178,9 @@ def main(argv=None):
         return from_responses(out)
     n = int(a[a.index("--n") + 1]) if "--n" in a else 3
     prompts_only = "--prompts-only" in a
-    grown = HERE / "grown"
-    picked, nbad = failing(grown, REPO)
+    picked, nbad = failing([HERE / "grown", HERE / "wild"], REPO)
     base = score(REPO, HERE / "llm_choices")
-    print(f"current: bench {base.correct}/{base.total}, grown wrong {nbad}")
+    print(f"current: bench {base.correct}/{base.total}, grown + wild wrong {nbad}")
     if not picked:
         print("nothing to improve on")
         return 0

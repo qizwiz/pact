@@ -1,0 +1,21 @@
+# One repo a night, top first. Only MIT, Apache-2.0 or BSD licences are used
+# (wild_scan.py checks the repo's own licence file and skips anything else).
+# camel-ai/camel, agno-agi/agno and mem0ai/mem0 are already in bench/llm_choices.
+run-llama/llama_index
+microsoft/promptflow
+567-labs/instructor
+crewAIInc/crewAI
+geekan/MetaGPT
+eosphoros-ai/DB-GPT
+langchain-ai/langchain
+stanfordnlp/dspy
+openai/swarm
+lm-sys/FastChat
+zou-group/textgrad
+huggingface/smolagents
+Aider-AI/aider
+OpenBMB/ChatDev
+assafelovic/gpt-researcher
+TransformerOptimus/SuperAGI
+deepset-ai/haystack
+gpt-engineer-org/gpt-engineer
