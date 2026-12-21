@@ -1,17 +1,28 @@
 name: Nightly self-improvement
 
-# Each night: grow new labelled cases, ask a model for better versions of pact (any
-# file, tests and cases included), judge them in a job with no secrets, and land the
-# winner on main. A candidate wins only if it scores strictly higher on the cases and
-# breaks nothing (see bench/judge.py). Nothing the model writes runs where a secret is.
+# Each night a Claude Duet run grows tonight's cases, writes better versions of pact
+# (any file, tests and cases included) as candidates/cand_<i>/response.md, and
+# force-pushes them, on top of main, to the branch self-improve/candidates. That push
+# starts this workflow, which needs no API key: it grows the same cases, unpacks the
+# answers, judges them in a job with no secrets, and lands the winner on main. A
+# candidate wins only if it scores strictly higher on the cases and breaks nothing
+# (see bench/judge.py). Nothing a candidate writes runs where a secret or a write
+# token is. Every checkout below is of main, never of the pushed branch.
+#
+# Run by hand with mode=api to ask a model over the API instead (needs the
+# ANTHROPIC_API_KEY secret, which is billed apart from any Claude plan).
 
 on:
-  schedule:
-    - cron: "23 8 * * *" # 2:23 AM US Central
+  push:
+    branches: [self-improve/candidates]
+    paths: ["candidates/**"]
   workflow_dispatch:
     inputs:
+      mode:
+        description: "branch = judge what is on self-improve/candidates; api = ask a model over the API"
+        default: "branch"
       candidates:
-        description: "How many candidates to ask for"
+        description: "How many candidates to ask for (api mode)"
         default: "3"
 
 concurrency:
@@ -25,6 +36,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -34,11 +48,28 @@ jobs:
           NIGHT=$(date -u +%Y%m%d)
           echo "NIGHT=$NIGHT" >> "$GITHUB_ENV"
           python bench/grow.py --night "$NIGHT"
-      - name: Ask for candidates (no model output is executed here)
+      - name: Take tonight's candidates from the branch (files only; nothing runs)
+        if: github.event_name == 'push' || github.event.inputs.mode != 'api'
+        run: |
+          mkdir -p candidates
+          if git fetch -q origin self-improve/candidates; then
+            git archive FETCH_HEAD candidates | tar -x -C . || true
+          fi
+          if [ "$(cat candidates/night.txt 2>/dev/null)" != "$NIGHT" ]; then
+            echo "no candidates for $NIGHT; growing cases only"
+            rm -rf candidates && mkdir -p candidates
+          fi
+          python bench/propose.py candidates --from-responses
+          # keeps the artifact rooted at the repo even with no candidates
+          echo "$NIGHT" > candidates/night.txt
+      - name: Ask for candidates over the API (no model output is executed here)
+        if: github.event.inputs.mode == 'api'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PACT_LLM_MODEL: ${{ vars.PACT_LLM_MODEL }}
-        run: python bench/propose.py candidates --n "${{ github.event.inputs.candidates || '3' }}"
+        run: |
+          mkdir -p candidates && echo "$NIGHT" > candidates/night.txt
+          python bench/propose.py candidates --n "${{ github.event.inputs.candidates || '3' }}"
       - uses: actions/upload-artifact@v4
         with:
           name: proposals
@@ -55,6 +86,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -86,6 +118,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/download-artifact@v4
         with:
           name: result

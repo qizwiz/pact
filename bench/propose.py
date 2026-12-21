@@ -1,11 +1,17 @@
 """Ask a model for a better pact, aimed at grown cases the checker gets wrong.
 
-usage: python bench/propose.py OUT_DIR [--n 3]
+usage: python bench/propose.py OUT_DIR [--n 3]                  ask a model over the API
+       python bench/propose.py OUT_DIR [--n 3] --prompts-only   write prompt.md files only
+       python bench/propose.py OUT_DIR --from-responses         turn response.md into files
 The model may change or add any file in the repo, tests and cases included. Each
 candidate is written to OUT_DIR/cand_<i>/files/<path> (+ prompt.md, response.md).
 Nothing the model writes is executed here: bench/judge.py runs candidates in a job with
 no secrets, grading them first with this checkout's tests and cases, then their own.
-Needs ANTHROPIC_API_KEY (or the PACT_LLM_* settings llm.py reads).
+
+The API mode needs ANTHROPIC_API_KEY (or the PACT_LLM_* settings llm.py reads). The
+other two modes need no key: a model outside CI (a Claude Duet run, a person) reads
+each prompt.md, writes its answer to response.md beside it in the same
+"=== FILE: path ===" format, and --from-responses checks and unpacks it.
 """
 
 from __future__ import annotations
@@ -124,10 +130,45 @@ Rules for your answer:
 """
 
 
+def unpack(d: Path, text: str) -> bool:
+    """Write a candidate's answer to d/files after the static check. True if kept."""
+    (d / "response.md").write_text(text)
+    files = parse_files(text)
+    problems = static_check(files)
+    if problems:
+        (d / "rejected.txt").write_text("\n".join(problems))
+        print(f"{d.name}: rejected before judging: {problems}")
+        return False
+    for rel, src in files.items():
+        f = d / "files" / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(src)
+    print(f"{d.name}: {len(files)} file(s): {sorted(files)}")
+    return True
+
+
+def from_responses(out: Path) -> int:
+    """Unpack response.md answers written outside CI; drop any stale files/ first."""
+    import shutil
+
+    for d in sorted(p for p in out.glob("cand_*") if p.is_dir()):
+        shutil.rmtree(d / "files", ignore_errors=True)
+        (d / "rejected.txt").unlink(missing_ok=True)
+        r = d / "response.md"
+        if not r.exists():
+            print(f"{d.name}: no response.md")
+            continue
+        unpack(d, r.read_text())
+    return 0
+
+
 def main(argv=None):
     a = argv or sys.argv[1:]
     out = Path(a[0])
+    if "--from-responses" in a:
+        return from_responses(out)
     n = int(a[a.index("--n") + 1]) if "--n" in a else 3
+    prompts_only = "--prompts-only" in a
     grown = HERE / "grown"
     picked, nbad = failing(grown, REPO)
     base = score(REPO, HERE / "llm_choices")
@@ -147,8 +188,10 @@ def main(argv=None):
             if ".git" not in p.parts and "cases" not in p.parts
         )
     )
-    client = llm.make_client()
-    model = llm.resolve_model(None)
+    client = model = None
+    if not prompts_only:
+        client = llm.make_client()
+        model = llm.resolve_model(None)
     for i in range(n):
         fam = families[i % len(families)]
         focus = (
@@ -165,6 +208,9 @@ def main(argv=None):
         d = out / f"cand_{i}"
         d.mkdir(parents=True, exist_ok=True)
         (d / "prompt.md").write_text(prompt)
+        if prompts_only:
+            print(f"cand_{i}: prompt written ({fam})")
+            continue
         try:
             msg = client.messages.create(
                 model=model,
@@ -176,18 +222,7 @@ def main(argv=None):
             (d / "error.txt").write_text(repr(e))
             print(f"cand_{i}: call failed: {e!r}")
             continue
-        (d / "response.md").write_text(text)
-        files = parse_files(text)
-        problems = static_check(files)
-        if problems:
-            (d / "rejected.txt").write_text("\n".join(problems))
-            print(f"cand_{i}: rejected before judging: {problems}")
-            continue
-        for rel, src in files.items():
-            f = d / "files" / rel
-            f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_text(src)
-        print(f"cand_{i}: {len(files)} file(s): {sorted(files)}")
+        unpack(d, text)
     return 0
 
 

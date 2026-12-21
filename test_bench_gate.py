@@ -152,3 +152,28 @@ def test_grown_ratchet_holds():
         if flagged != (c["label"] == "BUG"):
             lost.append(case)
     assert lost == []
+
+
+def test_propose_from_responses_unpacks_and_rejects(tmp_path):
+    """Answers written outside CI are checked and unpacked the same way as API ones."""
+    import importlib.util as iu
+
+    spec = iu.spec_from_file_location(
+        "_propose", Path(__file__).parent / "bench" / "propose.py"
+    )
+    prop = iu.module_from_spec(spec)
+    spec.loader.exec_module(prop)
+    good = tmp_path / "cand_0"
+    bad = tmp_path / "cand_1"
+    good.mkdir()
+    bad.mkdir()
+    (good / "response.md").write_text(
+        "=== FILE: notes/x.py ===\n```python\nX = 1\n```\n"
+    )
+    (bad / "response.md").write_text(
+        "=== FILE: ../escape.py ===\n```python\nX = 1\n```\n"
+    )
+    assert prop.main([str(tmp_path), "--from-responses"]) == 0
+    assert (good / "files" / "notes" / "x.py").read_text() == "X = 1\n"
+    assert not (bad / "files").exists()
+    assert "outside the repo" in (bad / "rejected.txt").read_text()
