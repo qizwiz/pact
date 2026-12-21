@@ -2,9 +2,11 @@
 
 usage: python -m pact.repro SOURCE.py FUNCTION --out test_file.py   write the test
        python -m pact.repro SOURCE.py FUNCTION --confirm                run it now
+       python -m pact.repro SOURCE.py FUNCTION --e2b                    run it in E2B
        python -m pact.repro --bench DIR                                 confirm a bench
 
-Where it runs: writing a test only reads the source. Confirming (--confirm, --bench,
+Where it runs: writing a test only reads the source. --e2b writes the test and runs
+it in a throwaway E2B sandbox with no internet (pact.sandbox), never on this machine. Confirming (--confirm, --bench,
 or running the written test) executes the copied function, so do that only in the
 customer's own test environment, on their code, during an engagement. pact's own
 nightly job never runs code from a scanned repository.
@@ -310,6 +312,20 @@ def main(argv=None):
         ok = write_test(src, name, f"{a[0]}:{name}", out)
         print("written" if ok else "function not found; no test written")
         return 0 if ok else 1
+    if "--e2b" in a:
+        from . import sandbox
+
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            t = Path(d) / "test_finding.py"
+            if not write_test(src, name, f"{a[0]}:{name}", t):
+                print("function not found; nothing run")
+                return 1
+            r = sandbox.run_pytest(t.read_text())
+        print(r.stdout[-2000:])
+        print("reproduced" if r.exit_code != 0 else "not reproduced")
+        return 0
     if "--confirm" in a:
         print(confirm(src, name))
         return 0

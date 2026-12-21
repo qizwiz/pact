@@ -34,6 +34,7 @@ llm = ["anthropic>=0.20"]
 js = ["tree-sitter>=0.21", "tree-sitter-javascript>=0.21", "tree-sitter-typescript>=0.21"]
 refactor = ["tree-sitter>=0.25", "tree-sitter-language-pack>=1.0"]
 analysis = ["beniget>=0.4"]
+sandbox = ["e2b>=2.0; python_version >= '3.11'", "python-dotenv"]
 dev = ["pytest", "hypothesis", "z3-solver", "anthropic", "tree-sitter>=0.21", "tree-sitter-javascript>=0.21", "tree-sitter-typescript>=0.21"]
 
 [project.scripts]

@@ -1,0 +1,25 @@
+name: E2B check
+
+# Runs E2B's verification (create a sandbox, echo, exit code, kill) with the
+# E2B_API_KEY repository secret. Started by hand.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pact
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install e2b python-dotenv
+      - name: Verify E2B
+        env:
+          E2B_API_KEY: ${{ secrets.E2B_API_KEY }}
+        run: python pact/sandbox.py
