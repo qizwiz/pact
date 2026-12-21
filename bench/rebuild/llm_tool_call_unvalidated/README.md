@@ -1,4 +1,4 @@
-# Rebuilding the tool-call check from its prompt (Dec 21, 2026)
+# First rebuild: the tool-call check (Dec 21, 2026)
 
 PROMPT.md describes llm_tool_call_unvalidated in words only. Four workers that never
 saw pact's code each built the check from it (rebuild_N.py.txt, kept as text so

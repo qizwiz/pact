@@ -50,6 +50,7 @@ PROTECTED_DIRS = (
     "bench/grown/",
     "bench/wild/",
     "bench/self/",
+    "bench/rebuild/",
     ".github/",
     ".git/",
 )

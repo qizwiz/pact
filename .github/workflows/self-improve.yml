@@ -1,7 +1,9 @@
 name: Nightly self-improvement
 
 # Each night a Claude Duet run scans one unseen open-source repo for real cases
-# (bench/wild_scan.py; labels from two blind reads), grows tonight's cases, writes
+# (bench/wild_scan.py; labels from two blind reads), rebuilds one of pact's checks
+# from its prompt and labels the functions where the versions disagree
+# (bench/rebuild/rebuild.py; two blind reads), grows tonight's cases, writes
 # better versions of pact
 # (any file, tests and cases included) as candidates/cand_<i>/response.md, and
 # force-pushes them, on top of main, to the branch self-improve/candidates. That push
@@ -70,6 +72,9 @@ jobs:
           if [ -f candidates/wild/manifest.json ]; then
             python bench/wild_scan.py add candidates/wild bench/wild
           fi
+          if [ -f candidates/rebuild/manifest.json ]; then
+            python bench/rebuild/rebuild.py add candidates/rebuild bench/self
+          fi
       - name: Ask for candidates over the API (no model output is executed here)
         if: github.event.inputs.mode == 'api'
         env:
@@ -85,6 +90,7 @@ jobs:
             candidates/
             bench/grown/
             bench/wild/
+            bench/self/
           include-hidden-files: false
 
   judge:
@@ -109,6 +115,7 @@ jobs:
         run: |
           rm -rf bench/grown && cp -r proposals/bench/grown bench/grown
           rm -rf bench/wild && cp -r proposals/bench/wild bench/wild
+          rm -rf bench/self && cp -r proposals/bench/self bench/self
       - name: Judge candidates (model code runs here, with no secrets)
         run: python bench/judge.py proposals/candidates result --night "$(date -u +%Y%m%d)"
       - run: cat result/report.md >> "$GITHUB_STEP_SUMMARY"
@@ -117,6 +124,7 @@ jobs:
           mkdir -p result/files/bench
           cp -r bench/grown result/files/bench/grown
           cp -r bench/wild result/files/bench/wild
+          cp -r bench/self result/files/bench/self
           cp result/ratchet.json result/files/bench/grown/ratchet.json
       - uses: actions/upload-artifact@v4
         with:
