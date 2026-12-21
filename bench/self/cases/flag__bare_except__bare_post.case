@@ -1,0 +1,5 @@
+def report(url, data):
+    try:
+        requests.post(url, json=data, timeout=5)
+    except:
+        pass

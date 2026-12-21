@@ -297,10 +297,10 @@ def verdicts(out: Path) -> int:
             name = re.sub(
                 r"[^A-Za-z0-9_.-]+", "_", f"{g['check']}__{path.stem}__{m['line']}"
             )
-            (cases / f"{name}.py").write_text(function_source(path, m["line"]) + "\n")
+            (cases / f"{name}.case").write_text(function_source(path, m["line"]) + "\n")
             manifest.append(
                 dict(
-                    case=f"{name}.py",
+                    case=f"{name}.case",
                     check=g["check"],
                     label="FLAG" if agreed == "REAL" else "QUIET",
                     reason=va[1],

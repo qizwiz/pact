@@ -459,8 +459,6 @@ def atom_fn(t):
     return k, f
 
 
-
-
 def inline_table(mod):
     """Module-level one-argument helpers whose whole body is `return <expr>`.
 

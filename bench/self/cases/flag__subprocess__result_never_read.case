@@ -1,0 +1,4 @@
+def migrate(db_url):
+    proc = subprocess.run(["alembic", "upgrade", "head"], capture_output=True, check=False)
+    logger.info("migration finished for %s", db_url)
+    return "ok"

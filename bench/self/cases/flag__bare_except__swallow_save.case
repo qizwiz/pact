@@ -1,0 +1,7 @@
+def save_all(db, rows):
+    for row in rows:
+        db.insert(row)
+    try:
+        db.commit()
+    except Exception:
+        pass

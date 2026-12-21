@@ -1,0 +1,3 @@
+def build(target):
+    subprocess.call(["make", target])
+    print(f"built {target}")

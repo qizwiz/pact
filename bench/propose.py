@@ -171,6 +171,63 @@ def from_responses(out: Path) -> int:
     return 0
 
 
+SELF_PART = """
+
+### pact's other checks: cases they get wrong ({nbad} in total; up to {nshow} shown)
+
+These come from bench/self: pact's findings on its own code, settled against each
+module's own stated intent (docstrings, comments, tests, git history) by two reads
+that had to agree, plus bugs written by construction. Label QUIET: the check must
+report nothing for that function. Label FLAG: it must report it. The scanners live
+in failure_mode.py (sources below); you may change them and anything they use.
+Generalize: no matching on these function, file or variable names. Every FLAG case
+and pact's tests must still pass.
+
+{cases}
+
+{scanners}
+"""
+
+
+def self_failing(limit: int = 8):
+    import subprocess as sp
+
+    bench = HERE / "self"
+    if not (bench / "manifest.json").exists():
+        return [], 0, set()
+    t = sp.run(
+        [sys.executable, str(HERE / "self_score.py"), str(REPO), str(bench)],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        check=False,
+    )
+    right = set(json.loads(t.stdout or "[]")) if t.returncode == 0 else set()
+    man = json.loads((bench / "manifest.json").read_text())
+    bad = [c for c in man if c["case"] not in right]
+    seen, picked = {}, []
+    for c in bad:
+        if seen.get(c["check"], 0) < 3:
+            picked.append((c, (bench / "cases" / c["case"]).read_text()))
+            seen[c["check"]] = seen.get(c["check"], 0) + 1
+    return picked[:limit], len(bad), {c["check"] for c in bad}
+
+
+def scanner_sources(checks) -> str:
+    sys.path.insert(0, str(HERE))
+    from self_score import SCANNERS
+
+    src = (REPO / "failure_mode.py").read_text()
+    tree = ast.parse(src)
+    want = {SCANNERS[c] for c in checks if c in SCANNERS}
+    out = []
+    for n in tree.body:
+        if isinstance(n, ast.FunctionDef) and n.name in want:
+            seg = ast.get_source_segment(src, n, padded=True)
+            out.append(f"#### failure_mode.{n.name}\n```python\n{seg}\n```")
+    return "\n\n".join(out)
+
+
 def main(argv=None):
     a = argv or sys.argv[1:]
     out = Path(a[0])
@@ -181,14 +238,28 @@ def main(argv=None):
     picked, nbad = failing([HERE / "grown", HERE / "wild"], REPO)
     base = score(REPO, HERE / "llm_choices")
     print(f"current: bench {base.correct}/{base.total}, grown + wild wrong {nbad}")
-    if not picked:
+    s_picked, s_nbad, s_checks = self_failing()
+    print(f"other checks: self cases wrong {s_nbad}")
+    if not picked and not s_picked:
         print("nothing to improve on")
         return 0
+    self_part = ""
+    if s_picked:
+        self_part = SELF_PART.format(
+            nbad=s_nbad,
+            nshow=len(s_picked),
+            cases="\n\n".join(
+                f"#### {c['check']} (label {c['label']}; from {c['source']}; "
+                f"intent: {c['reason'][:200]})\n```python\n{src}```"
+                for c, src in s_picked
+            ),
+            scanners=scanner_sources(s_checks),
+        )
     cases = "\n\n".join(
         f"#### {c['family']} (label {c['label']})\n```python\n{src}```"
         for c, src in picked
     )
-    families = sorted({c["family"] for c, _ in picked})
+    families = sorted({c["family"] for c, _ in picked}) or sorted(s_checks)
     listing = "\n".join(
         sorted(
             str(p.relative_to(REPO))
@@ -205,13 +276,16 @@ def main(argv=None):
         focus = (
             f"This is attempt {i + 1} of {n}. Concentrate on the `{fam}` cases first."
         )
-        prompt = PROMPT.format(
-            source=(REPO / "flow_guard.py").read_text(),
-            focus=focus,
-            nbad=nbad,
-            nshow=len(picked),
-            cases=cases,
-            listing=listing,
+        prompt = (
+            PROMPT.format(
+                source=(REPO / "flow_guard.py").read_text(),
+                focus=focus,
+                nbad=nbad,
+                nshow=len(picked),
+                cases=cases,
+                listing=listing,
+            )
+            + self_part
         )
         d = out / f"cand_{i}"
         d.mkdir(parents=True, exist_ok=True)

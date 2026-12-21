@@ -1,0 +1,3 @@
+def fetch_config(url):
+    resp = requests.get(url, timeout=10)
+    return json.loads(resp.text)

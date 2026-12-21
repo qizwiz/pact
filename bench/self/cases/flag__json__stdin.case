@@ -1,0 +1,3 @@
+def main():
+    payload = json.loads(sys.stdin.read())
+    handle(payload)

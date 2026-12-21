@@ -1,0 +1,3 @@
+def deploy(host):
+    result = subprocess.run(["rsync", "-a", "dist/", f"{host}:/srv/app"], check=False)
+    notify(f"deployed to {host}")

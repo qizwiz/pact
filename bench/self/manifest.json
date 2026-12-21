@@ -1,261 +1,331 @@
 [
  {
-  "case": "bare_except__test_pipeline__611.py",
+  "case": "bare_except__test_pipeline__611.case",
   "check": "bare_except",
   "label": "QUIET",
   "reason": "The handler carries the comment \"intentional \u2014 verifies oracle fallback\" and the test's docstring \"Script without 'import z3' is treated as invalid \u2014 falls through to LLM\" is checked by the following `assert called`, so the swallowed RuntimeError from the fake LLM is the expected outcome.",
   "source": "test_pipeline.py:611"
  },
  {
-  "case": "json_loads_unguarded__test_bench_gate__145.py",
+  "case": "json_loads_unguarded__test_bench_gate__145.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "test_bench_gate.py:145"
  },
  {
-  "case": "json_loads_unguarded__test_reduce__1341.py",
+  "case": "json_loads_unguarded__test_reduce__1341.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "test_reduce.py:1341"
  },
  {
-  "case": "json_loads_unguarded__test_pipeline__255.py",
+  "case": "json_loads_unguarded__test_pipeline__255.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "test_pipeline.py:255"
  },
  {
-  "case": "json_loads_unguarded__self_scan__231.py",
+  "case": "json_loads_unguarded__self_scan__231.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "self_scan.py:231"
  },
  {
-  "case": "json_loads_unguarded__self_scan__280.py",
+  "case": "json_loads_unguarded__self_scan__280.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "self_scan.py:280"
  },
  {
-  "case": "json_loads_unguarded__test_wild_scan__60.py",
+  "case": "json_loads_unguarded__test_wild_scan__60.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "test_wild_scan.py:60"
  },
  {
-  "case": "json_loads_unguarded__wild_scan__240.py",
+  "case": "json_loads_unguarded__wild_scan__240.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "wild_scan.py:240"
  },
  {
-  "case": "json_loads_unguarded__wild_scan__220.py",
+  "case": "json_loads_unguarded__wild_scan__220.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "wild_scan.py:220"
  },
  {
-  "case": "json_loads_unguarded__judge__112.py",
+  "case": "json_loads_unguarded__judge__112.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "judge.py:112"
  },
  {
-  "case": "json_loads_unguarded__bench_gate__71.py",
+  "case": "json_loads_unguarded__bench_gate__71.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "bench_gate.py:71"
  },
  {
-  "case": "json_loads_unguarded__wild_scan__200.py",
+  "case": "json_loads_unguarded__wild_scan__200.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "wild_scan.py:200"
  },
  {
-  "case": "json_loads_unguarded__score__47.py",
+  "case": "json_loads_unguarded__score__47.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "score.py:47"
  },
  {
-  "case": "json_loads_unguarded__grow__130.py",
+  "case": "json_loads_unguarded__grow__130.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "grow.py:130"
  },
  {
-  "case": "json_loads_unguarded__test_flow_guard__91.py",
+  "case": "json_loads_unguarded__test_flow_guard__91.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "test_flow_guard.py:91"
  },
  {
-  "case": "json_loads_unguarded__test_wild_scan__70.py",
+  "case": "json_loads_unguarded__test_wild_scan__70.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Every member parses a JSON file that pact's own bench tooling writes with `json.dumps` (manifest.json, sites.json, groups.json, ratchet.json) or a test's own output, not LLM/API text, and the test docstrings (\"Every grown case a kept checker once got right must stay right\") want a corrupt file to fail loudly rather than be skipped.",
   "source": "test_wild_scan.py:70"
  },
  {
-  "case": "json_loads_unguarded__judge__202.py",
+  "case": "json_loads_unguarded__judge__202.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Each `json.loads(p.read_text()) if p.exists() else ...` reads a state file the same function writes back with `json.dumps` (ratchet.json in judge.main, manifest.json in wild_scan.add and grow.nightly), so the input is pact's own output rather than the \"LLM/API output\" the check worries about, and a crash on corrupt state stops the nightly job instead of silently resetting the ratchet.",
   "source": "judge.py:202"
  },
  {
-  "case": "json_loads_unguarded__wild_scan__223.py",
+  "case": "json_loads_unguarded__wild_scan__223.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Each `json.loads(p.read_text()) if p.exists() else ...` reads a state file the same function writes back with `json.dumps` (ratchet.json in judge.main, manifest.json in wild_scan.add and grow.nightly), so the input is pact's own output rather than the \"LLM/API output\" the check worries about, and a crash on corrupt state stops the nightly job instead of silently resetting the ratchet.",
   "source": "wild_scan.py:223"
  },
  {
-  "case": "json_loads_unguarded__grow__189.py",
+  "case": "json_loads_unguarded__grow__189.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Each `json.loads(p.read_text()) if p.exists() else ...` reads a state file the same function writes back with `json.dumps` (ratchet.json in judge.main, manifest.json in wild_scan.add and grow.nightly), so the input is pact's own output rather than the \"LLM/API output\" the check worries about, and a crash on corrupt state stops the nightly job instead of silently resetting the ratchet.",
   "source": "grow.py:189"
  },
  {
-  "case": "json_loads_unguarded__test_package_imports__84.py",
+  "case": "json_loads_unguarded__test_package_imports__84.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Two members are test helpers where an exception is the intended failure signal (_run's docstring \"return the parsed JSON result\" and its explicit AssertionError when none is found), and self_scan.run_pact first checks `out.returncode not in (0, 1) or not out.stdout.strip()` and raises SystemExit before parsing pact's own `--json` output.",
   "source": "test_package_imports.py:84"
  },
  {
-  "case": "json_loads_unguarded__test_pipeline__650.py",
+  "case": "json_loads_unguarded__test_pipeline__650.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Two members are test helpers where an exception is the intended failure signal (_run's docstring \"return the parsed JSON result\" and its explicit AssertionError when none is found), and self_scan.run_pact first checks `out.returncode not in (0, 1) or not out.stdout.strip()` and raises SystemExit before parsing pact's own `--json` output.",
   "source": "test_pipeline.py:650"
  },
  {
-  "case": "json_loads_unguarded__self_scan__188.py",
+  "case": "json_loads_unguarded__self_scan__188.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Two members are test helpers where an exception is the intended failure signal (_run's docstring \"return the parsed JSON result\" and its explicit AssertionError when none is found), and self_scan.run_pact first checks `out.returncode not in (0, 1) or not out.stdout.strip()` and raises SystemExit before parsing pact's own `--json` output.",
   "source": "self_scan.py:188"
  },
  {
-  "case": "json_loads_unguarded__test_bench_gate__146.py",
+  "case": "json_loads_unguarded__test_bench_gate__146.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Both members read files produced by pact's own tooling (bench/grown ratchet.json and manifest.json in a test whose docstring is \"Every grown case a kept checker once got right must stay right\", and sites.json written by wild_scan's own extract step), so a loud crash on corrupt input is the desired behaviour, not an unhandled LLM/API response.",
   "source": "test_bench_gate.py:146"
  },
  {
-  "case": "json_loads_unguarded__wild_scan__173.py",
+  "case": "json_loads_unguarded__wild_scan__173.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "Both members read files produced by pact's own tooling (bench/grown ratchet.json and manifest.json in a test whose docstring is \"Every grown case a kept checker once got right must stay right\", and sites.json written by wild_scan's own extract step), so a loud crash on corrupt input is the desired behaviour, not an unhandled LLM/API response.",
   "source": "wild_scan.py:173"
  },
  {
-  "case": "json_loads_unguarded__grow__193.py",
+  "case": "json_loads_unguarded__grow__193.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "The module docstring says grow.py builds cases from \"the bench's 15 original, all-safe functions\", i.e. it reads the bench's own checked-in manifest.json (BASE/manifest.json), which pact writes with json.dumps, not LLM/API output, so a crash on a corrupt bench is the right behaviour.",
   "source": "grow.py:193"
  },
  {
-  "case": "json_loads_unguarded__propose__77.py",
+  "case": "json_loads_unguarded__propose__77.case",
   "check": "json_loads_unguarded",
   "label": "QUIET",
   "reason": "failing() parses the bench manifests (guarded by `.exists()`) that grow.py and wild_scan.py write with json.dumps, while the module docstring says model output is handled separately (\"Nothing the model writes is executed here\", parse_files/static_check), so this json.loads never sees LLM text.",
   "source": "propose.py:77"
  },
  {
-  "case": "subprocess_exit_code_unchecked__enrich__1323.py",
+  "case": "subprocess_exit_code_unchecked__enrich__1323.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering.",
   "source": "enrich.py:1323"
  },
  {
-  "case": "subprocess_exit_code_unchecked__enrich__1339.py",
+  "case": "subprocess_exit_code_unchecked__enrich__1339.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering.",
   "source": "enrich.py:1339"
  },
  {
-  "case": "subprocess_exit_code_unchecked__test_pipeline__642.py",
+  "case": "subprocess_exit_code_unchecked__test_pipeline__642.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering.",
   "source": "test_pipeline.py:642"
  },
  {
-  "case": "subprocess_exit_code_unchecked__contract_encoder__137.py",
+  "case": "subprocess_exit_code_unchecked__contract_encoder__137.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering.",
   "source": "contract_encoder.py:137"
  },
  {
-  "case": "subprocess_exit_code_unchecked__hypothesis_generator__134.py",
+  "case": "subprocess_exit_code_unchecked__hypothesis_generator__134.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering.",
   "source": "hypothesis_generator.py:134"
  },
  {
-  "case": "subprocess_exit_code_unchecked__intent__721.py",
+  "case": "subprocess_exit_code_unchecked__intent__721.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering.",
   "source": "intent.py:721"
  },
  {
-  "case": "subprocess_exit_code_unchecked__constraint_graph__419.py",
+  "case": "subprocess_exit_code_unchecked__constraint_graph__419.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering.",
   "source": "constraint_graph.py:419"
  },
  {
-  "case": "subprocess_exit_code_unchecked__constraint_graph__120.py",
+  "case": "subprocess_exit_code_unchecked__constraint_graph__120.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering.",
   "source": "constraint_graph.py:120"
  },
  {
-  "case": "subprocess_exit_code_unchecked__pipeline__343.py",
+  "case": "subprocess_exit_code_unchecked__pipeline__343.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "Every member deliberately ignores the exit code (most with explicit `check=False`) because the tools signal results through non-zero exits and the code instead parses stdout and maps empty or unparseable output to a fallback, e.g. contract_encoder's \"Execute Z3 script in a subprocess, return parsed JSON output\" returning status \"unknown\" with \"Z3 script produced no output\", TLC's \"No error has been found\" check, and enrich's best-effort intent gathering.",
   "source": "pipeline.py:343"
  },
  {
-  "case": "subprocess_exit_code_unchecked__trace_miner__428.py",
+  "case": "subprocess_exit_code_unchecked__trace_miner__428.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "The code sets `check=False` explicitly and the next lines say \"Tests may have failed but observations might still be written; if not, return empty\", matching the docstring's aim to mine invariants from the observations file regardless of the test suite's exit status.",
   "source": "trace_miner.py:428"
  },
  {
-  "case": "subprocess_exit_code_unchecked__tournament__42.py",
+  "case": "subprocess_exit_code_unchecked__tournament__42.case",
   "check": "subprocess_exit_code_unchecked",
   "label": "QUIET",
   "reason": "The helper forwards `check=check` with a default of `check=True` and returns the CompletedProcess, so a failing git raises unless a caller explicitly opts out and then gets the result back to inspect `.returncode`.",
   "source": "tournament.py:42"
+ },
+ {
+  "case": "flag__bare_except__bare_post.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__bare_except__swallow_save.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__json__http_text.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__json__llm_content.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__json__stdin.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__json__tool_args.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__subprocess__bare_run.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__subprocess__call_then_report.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__subprocess__check_false_ignored.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
+ },
+ {
+  "case": "flag__subprocess__result_never_read.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "by construction: the failure is ignored or the input is outside text",
+  "source": "hand-written"
  }
 ]

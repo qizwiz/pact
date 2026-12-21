@@ -1,0 +1,3 @@
+def run_tool(call):
+    args = json.loads(call.function.arguments)
+    return TOOLS[call.function.name](**args)

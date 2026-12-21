@@ -1,0 +1,3 @@
+def extract_fields(client, text):
+    response = client.chat.completions.create(model="m", messages=[{"role": "user", "content": text}])
+    return json.loads(response.choices[0].message.content)
