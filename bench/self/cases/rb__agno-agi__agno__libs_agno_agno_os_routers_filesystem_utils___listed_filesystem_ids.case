@@ -1,0 +1,50 @@
+def _listed_filesystem_ids(
+    os: "AgentOS",
+    user_id: Optional[str],
+    agents: Iterable[Any],
+    others: Iterable[Tuple[tuple, Tuple[str, ...]]] = (),
+) -> Dict[tuple, str]:
+    """The id of each store a caller is shown, for /config and for the /filesystem routes alike.
+
+    The stores /config lists are named first: the Company filesystem and those
+    declared on the AgentOS, then those the ``agents`` declared in code hold, in the order of their ids,
+    each with its namespace resolved for the caller. ``others`` are the
+    ``(key, forms)`` of stores only the routes see, held by agents built for a
+    request or stored. They are named last, so an id /config lists names the
+    same store on the routes whatever those agents hold.
+    """
+    from agno.agent import Agent
+    from agno.fs import InvalidPathError
+    from agno.fs._reserved import is_reserved
+
+    declared: List[Tuple[tuple, Tuple[str, ...]]] = []
+    held: List[Tuple[tuple, Tuple[str, ...]]] = []
+
+    def name(group: List[Tuple[tuple, Tuple[str, ...]]], filesystem: "FileSystem", agent_id: Optional[str]) -> None:
+        try:
+            view = filesystem.resolve(user_id=user_id, agent_id=agent_id)
+        except InvalidPathError:
+            # The caller's identity cannot be part of the namespace: there is no store of theirs to name.
+            return
+        if agent_id is not None and not filesystem.user_scoped and is_reserved(view.backend, view.namespace):
+            # The agent is refused this namespace, so it holds nothing there.
+            return
+        namespace = view.namespace
+        group.append((_filesystem_key(filesystem, namespace), _filesystem_id_forms(filesystem, namespace)))
+
+    company = os._company_filesystem()
+    # The Company filesystem is first, as /config describes it.
+    for filesystem in [*([company] if company is not None else []), *os._served_filesystems()]:
+        # Only an agent holding the store fills {agent_id} or {team_id}.
+        if all(placeholder == "user_id" for placeholder in filesystem._placeholders):
+            name(declared, filesystem, None)
+    roster = [agent for agent in agents if isinstance(agent, Agent) and agent.id]
+    for agent in sorted(roster, key=lambda agent: str(agent.id)):
+        try:
+            filesystems = agent.filesystems
+        except Exception:
+            # No store of this agent can be read, so it has none to name. A request that reads the agent says why.
+            continue
+        for filesystem, _ in filesystems:
+            name(held, filesystem, agent.id)
+    return _filesystem_ids(declared, held, others=others)

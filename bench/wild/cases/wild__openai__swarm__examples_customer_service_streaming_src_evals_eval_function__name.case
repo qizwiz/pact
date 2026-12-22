@@ -1,0 +1,24 @@
+def name(self):
+  extract_name_prompt = "You will be provided with a sentence. Your goal is to extract the full names you see in the sentence. Return the names as an array of strings."
+  response = self.plan['step'][-1]
+  completion_result = self.client.chat.completions.create(
+     model="gpt-4-turbo-preview",
+     max_tokens=100,
+     temperature=0,
+     messages=[
+      {"role": "system",
+       "content": extract_name_prompt
+       },
+       {"role": "user", "content": f"SENTENCE:\n{response}"}]
+  )
+  name_extract = completion_result.choices[0].message.content
+  print(f"Name extracted: {name_extract}")
+  try:
+     names = ast.literal_eval(name_extract)
+     ground_truth = self.groundtruth
+     for n in names:
+        if n.lower == ground_truth.lower():
+            return True
+  except:
+     print(f"Issue with extracted names: {name_extract}")
+  return False

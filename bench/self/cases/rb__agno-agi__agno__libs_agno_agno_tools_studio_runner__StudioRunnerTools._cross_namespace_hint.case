@@ -1,0 +1,31 @@
+def _cross_namespace_hint(self, component_type: str, identifier: str, actor: Optional[str] = None) -> str:
+        """A pointer at the sibling run tool when the identifier resolves in
+        another namespace, or ''. run_agent/run_team/run_workflow resolve in
+        separate namespaces, so without this a caller who asks for a team by
+        way of run_agent gets a bare not-found and concludes the component
+        does not exist.
+
+        Only namespaces this toolkit registered tools for, and only components
+        the probe can resolve for dispatch, produce a hint -- the hint must
+        never name a component the caller cannot actually run. Probe failures
+        of any kind produce no hint rather than a second error: the hint is
+        best-effort decoration on an error path."""
+        probes: List[Tuple[str, bool, Callable[..., Any], str, str]] = [
+            ("agent", self.enable_agents, self._find_agent, "run_agent", "agent_id"),
+            ("team", self.enable_teams, self._find_team, "run_team", "team_id"),
+            ("workflow", self.enable_workflows, self._find_workflow, "run_workflow", "workflow_id"),
+        ]
+        for sibling_type, enabled, find, run_tool, param in probes:
+            if sibling_type == component_type or not enabled:
+                continue
+            try:
+                sibling = find(identifier, for_dispatch=True, actor=actor)
+            except Exception:
+                continue
+            if sibling is None:
+                continue
+            sibling_id = getattr(sibling, "id", None) or identifier
+            article = "An" if sibling_type == "agent" else "A"
+            # Appended to "X not found: <id>", which carries no trailing period.
+            return f". {article} {sibling_type} with this identifier exists -- use {run_tool}({param}='{sibling_id}')."
+        return ""

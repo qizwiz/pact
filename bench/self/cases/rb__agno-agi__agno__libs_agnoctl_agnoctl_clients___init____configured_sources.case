@@ -1,0 +1,22 @@
+def configured_sources(adapters: Dict[str, ClientAdapter]) -> List[Tuple[str, str, Optional[str]]]:
+    """Discovery candidates for every AgentOS the local client configs already point at.
+
+    The client configs are the one durable record of previously connected OSes (there
+    is no other memory), so the interactive picker offers them alongside the ambient
+    env-file URL and the localhost defaults. Returns (base_url, "client-config",
+    "<display names>") tuples; a corrupt config never breaks discovery.
+    """
+    found: Dict[str, List[str]] = {}
+    for adapter in adapters.values():
+        try:
+            entries = adapter.list_entries()
+        except Exception:
+            continue
+        for entry in entries.values():
+            base = _base_url_of_entry(entry.url)
+            if base is None:
+                continue
+            names = found.setdefault(base, [])
+            if display_name(adapter.key) not in names:
+                names.append(display_name(adapter.key))
+    return [(base, "client-config", ", ".join(names)) for base, names in found.items()]

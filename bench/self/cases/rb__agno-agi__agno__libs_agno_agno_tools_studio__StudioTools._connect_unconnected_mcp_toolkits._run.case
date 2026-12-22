@@ -1,0 +1,17 @@
+def _run() -> None:
+                loop = asyncio.new_event_loop()
+                # A failed connect can leave the mcp client's transport async
+                # generators mid-run; their aclose() errors during loop
+                # shutdown are unactionable stderr noise on this throwaway
+                # loop -- the failure itself is already logged per toolkit.
+                loop.set_exception_handler(lambda _loop, context: log_debug(f"MCP connect loop cleanup: {context}"))
+                try:
+                    loop.run_until_complete(_connect_and_release())
+                except BaseException as exc:
+                    log_warning(f"Error connecting MCP toolkits: {exc!r}")
+                finally:
+                    try:
+                        loop.run_until_complete(loop.shutdown_asyncgens())
+                    except BaseException:
+                        pass
+                    loop.close()

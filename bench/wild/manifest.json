@@ -814,5 +814,37 @@
   "source": "stanfordnlp/dspy@58e19f92fea5:dspy/streaming/streaming_listener.py:145",
   "licence": "MIT",
   "reason": "line 17 reads chunk.choices[0].finish_reason in the stream_end/allow_reuse/XML branch with no emptiness check or try (lines 42/47 are covered by try/except return)"
+ },
+ {
+  "case": "wild__openai__swarm__examples_customer_service_streaming_src_evals_eval_function__name.case",
+  "label": "BUG",
+  "family": "wild-swarm",
+  "source": "openai/swarm@6af0b4caf37d:examples/customer_service_streaming/src/evals/eval_function.py:42",
+  "licence": "MIT",
+  "reason": "completion_result.choices[0] read before the try, with no length or truth test on the API result"
+ },
+ {
+  "case": "wild__openai__swarm__examples_customer_service_streaming_src_utils__get_completion.case",
+  "label": "BUG",
+  "family": "wild-swarm",
+  "source": "openai/swarm@6af0b4caf37d:examples/customer_service_streaming/src/utils.py:1",
+  "licence": "MIT",
+  "reason": "chunk.choices[0] in the stream loop and completion.choices[0] in the non-stream branch are both unguarded"
+ },
+ {
+  "case": "wild__openai__swarm__swarm_core__run_and_stream.case",
+  "label": "BUG",
+  "family": "wild-swarm",
+  "source": "openai/swarm@6af0b4caf37d:swarm/core.py:139",
+  "licence": "MIT",
+  "reason": "chunk.choices[0] read for every streamed chunk with no empty check or except"
+ },
+ {
+  "case": "wild__openai__swarm__swarm_core__run.case",
+  "label": "BUG",
+  "family": "wild-swarm",
+  "source": "openai/swarm@6af0b4caf37d:swarm/core.py:231",
+  "licence": "MIT",
+  "reason": "completion.choices[0] read straight from get_chat_completion result with no guard or except"
  }
 ]

@@ -1,0 +1,45 @@
+async def _connect_and_release() -> None:
+                # BaseException, not Exception: the mcp client surfaces an
+                # unreachable server as CancelledError out of its cancel
+                # scopes, which would otherwise escape connect()'s own
+                # fail-soft handler, skip its cleanup, and kill this thread
+                # mid-list. Cancellation cannot mean anything else here --
+                # this coroutine is the only thing this private loop ever runs.
+                for toolkit in pending:
+                    succeeded = False
+                    try:
+                        # wait_for bounds a hung transport in-loop (some hangs,
+                        # e.g. an SSE stream that never sends its endpoint
+                        # event, are otherwise bounded only by the mcp SDK's
+                        # 300s read default), so cleanup runs on this same
+                        # loop and the thread reliably exits.
+                        await asyncio.wait_for(_call(toolkit.connect), timeout=budgets[id(toolkit)])
+                        succeeded = True
+                    except BaseException as exc:
+                        failed.add(id(toolkit))
+                        log_warning(f"Error connecting MCP toolkit '{toolkit.name}': {exc!r}")
+                    finally:
+                        try:
+                            if getattr(toolkit, "initialized", False):
+                                await _call(toolkit.close)
+                            else:
+                                # A failed connect can leave partially-entered
+                                # transport contexts on the toolkit (close()
+                                # skips uninitialized toolkits); left in place
+                                # they poison the next connect() attempt on a
+                                # live loop.
+                                safe_cleanup = getattr(toolkit, "_safe_cleanup", None)
+                                if safe_cleanup is not None:
+                                    await _call(safe_cleanup)
+                        except BaseException:
+                            pass
+                        if not succeeded:
+                            # An interrupted connect may have registered part
+                            # of the server's tools (MCPToolbox even registers
+                            # the unfiltered superset before filtering, and
+                            # raises with it in place). The failed-ids refusal
+                            # only protects THIS call; restore the unconnected
+                            # invariant -- empty functions -- so a retry
+                            # reconnects instead of persisting the leftovers.
+                            toolkit.functions.clear()
+                        completed.add(id(toolkit))

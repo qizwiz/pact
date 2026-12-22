@@ -10,5 +10,6 @@ reads (see LABELING.md); the code itself is the original authors'.
 - https://github.com/geekan/MetaGPT at 11cdf466d042, MIT: 6 function(s)
 - https://github.com/langchain-ai/langchain at 1c0963049474, MIT: 3 function(s)
 - https://github.com/microsoft/promptflow at 33a68c9d3cf3, MIT: 26 function(s)
+- https://github.com/openai/swarm at 6af0b4caf37d, MIT: 4 function(s)
 - https://github.com/run-llama/llama_index at 7735c135639c, MIT: 30 function(s)
 - https://github.com/stanfordnlp/dspy at 58e19f92fea5, MIT: 2 function(s)

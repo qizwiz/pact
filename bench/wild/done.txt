@@ -4,5 +4,6 @@ eosphoros-ai/DB-GPT
 geekan/MetaGPT
 langchain-ai/langchain
 microsoft/promptflow
+openai/swarm
 run-llama/llama_index
 stanfordnlp/dspy

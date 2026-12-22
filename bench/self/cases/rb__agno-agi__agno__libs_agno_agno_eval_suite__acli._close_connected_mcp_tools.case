@@ -1,0 +1,19 @@
+async def _close_connected_mcp_tools() -> None:
+        cancelled: Optional[BaseException] = None
+        for tool in connected_mcp_tools:
+            try:
+                await tool.close()
+            except asyncio.CancelledError as exc:
+                # Keep releasing the remaining tools, then let the host's
+                # cancel land instead of reporting a normal exit.
+                if _genuinely_cancelled():
+                    cancelled = exc
+            except BaseException:
+                pass
+            if cancelled is None and _genuinely_cancelled():
+                # The real MCPTools.close() swallows everything it is handed,
+                # a delivered cancel included -- the task-level counter is the
+                # only trace left of it.
+                cancelled = asyncio.CancelledError()
+        if cancelled is not None:
+            raise cancelled

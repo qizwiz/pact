@@ -1152,6 +1152,16 @@ def _json_source_is_own(arg, fn, line: int) -> bool:
     return False
 
 
+_BROAD_EXCEPTIONS = frozenset({"Exception", "BaseException"})
+
+
+def _catches_everything(t) -> bool:
+    """`Exception` or `BaseException`."""
+    if isinstance(t, pyast.Name):
+        return t.id in _BROAD_EXCEPTIONS
+    return False
+
+
 @functools.lru_cache(maxsize=None)
 def _scan_file_bare_except(path: str) -> list[FailureEvidence]:
     """File-level scan for bare except: and silent except Exception: pass."""
@@ -1202,11 +1212,12 @@ def _scan_file_bare_except(path: str) -> list[FailureEvidence]:
                     message="bare `except:` catches all exceptions including KeyboardInterrupt",
                 )
             )
-        elif isinstance(node.type, _ast.Name) and node.type.id == "Exception":
-            # `except Exception: pass` or `except Exception: ...` — silent swallow
+        elif _catches_everything(node.type):
+            # `except Exception: pass`, `except BaseException: ...` or, in a loop,
+            # `except Exception: continue`: the error is dropped and nothing is done
             body = node.body
             is_silent = len(body) == 1 and (
-                isinstance(body[0], _ast.Pass)
+                isinstance(body[0], (_ast.Pass, _ast.Continue))
                 or (
                     isinstance(body[0], _ast.Expr)
                     and isinstance(body[0].value, _ast.Constant)

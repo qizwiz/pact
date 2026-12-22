@@ -1,0 +1,47 @@
+--- a/failure_mode.py
++++ b/failure_mode.py
+@@ -1152,6 +1152,18 @@
+     return False
+ 
+ 
++_BROAD_EXCEPTIONS = frozenset({"Exception", "BaseException"})
++
++
++def _catches_everything(t) -> bool:
++    """`Exception` or `BaseException`, alone or in a tuple: (CancelledError, Exception) still catches all."""
++    if isinstance(t, pyast.Name):
++        return t.id in _BROAD_EXCEPTIONS
++    if isinstance(t, pyast.Tuple):
++        return any(_catches_everything(e) for e in t.elts)
++    return False
++
++
+ @functools.lru_cache(maxsize=None)
+ def _scan_file_bare_except(path: str) -> list[FailureEvidence]:
+     """File-level scan for bare except: and silent except Exception: pass."""
+@@ -1202,11 +1214,12 @@
+                     message="bare `except:` catches all exceptions including KeyboardInterrupt",
+                 )
+             )
+-        elif isinstance(node.type, _ast.Name) and node.type.id == "Exception":
+-            # `except Exception: pass` or `except Exception: ...` — silent swallow
++        elif _catches_everything(node.type):
++            # `except Exception: pass`, `except BaseException: ...` or, in a loop,
++            # `except Exception: continue`: the error is dropped and nothing is done
+             body = node.body
+             is_silent = len(body) == 1 and (
+-                isinstance(body[0], _ast.Pass)
++                isinstance(body[0], (_ast.Pass, _ast.Continue))
+                 or (
+                     isinstance(body[0], _ast.Expr)
+                     and isinstance(body[0].value, _ast.Constant)
+@@ -1239,7 +1252,8 @@
+                     mode_name="bare_except",
+                     file=path,
+                     line=node.lineno,
+-                    call="except Exception: pass",
++                    call=f"except {pyast.unparse(node.type)}: "
++                    + ("continue" if isinstance(body[0], _ast.Continue) else "pass"),
+                     message="`except Exception: pass` silently swallows all errors",
+                 )
+             )

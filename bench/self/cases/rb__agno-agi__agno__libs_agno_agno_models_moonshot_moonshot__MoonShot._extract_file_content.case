@@ -1,0 +1,46 @@
+def _extract_file_content(self, file: File) -> Optional[str]:
+        """Return a file's extracted text, uploading it at most once.
+
+        The Moonshot file id is written back to ``file.id`` after the upload, so when the
+        same File reappears on a later turn (e.g. with ``add_history_to_context``) only
+        the extracted text is fetched — the file is not uploaded again. No state is kept
+        on the model instance; the id travels with the media object.
+        """
+        import time
+
+        # The "ms://" prefix marks an id as already uploaded; a stale one just re-uploads.
+        if file.id and file.id.startswith("ms://"):
+            stored_id = file.id[len("ms://") :]
+            try:
+                return self.get_client().files.content(file_id=stored_id).text
+            except Exception:
+                log_warning(f"Stored Moonshot file id '{stored_id}' is not retrievable, re-uploading.")
+
+        file_id = self._upload_media(file, purpose="file-extract")
+        if file_id is None:
+            return None
+        file.id = f"ms://{file_id}"
+
+        # Uploads are parsed asynchronously ("created" -> "ok"), and fetching the content
+        # of an unparsed file 404s. Mirror OpenAIResponses._create_vector_store: poll the
+        # file status until parsing completes before fetching the extracted text.
+        name = file.filename or file_id
+        status: Optional[str] = None
+        for attempt in range(5):
+            if attempt:
+                time.sleep(1.0)
+            try:
+                status = getattr(self.get_client().files.retrieve(file_id=file_id), "status", None)
+            except Exception:
+                continue
+            if status in ("error", "failed"):
+                log_error(f"Moonshot could not parse file '{name}': {status}")
+                return None
+            if status == "ok":
+                break
+
+        try:
+            return self.get_client().files.content(file_id=file_id).text
+        except Exception as e:
+            log_error(f"Failed to extract file content from Moonshot (file status: {status}): {e}")
+            return None

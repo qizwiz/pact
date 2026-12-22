@@ -1736,5 +1736,185 @@
   "source": "mem0ai/mem0@01e71093f862:integrations/mem0-agent-plugin/core/telemetry.py:557",
   "licence": "Apache-2.0",
   "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__camel-ai__camel__camel_tasks_task__Task._decompose_streaming.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L61 except Exception: continue",
+  "source": "camel-ai/camel@09d0ffaf6d20:camel/tasks/task.py:460",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__camel-ai__camel__camel_toolkits_file_toolkit__FileToolkit._register_chinese_font.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L53 except Exception: continue",
+  "source": "camel-ai/camel@09d0ffaf6d20:camel/toolkits/file_toolkit.py:591",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_eval_suite__acli._close_connected_mcp_tools.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L11 except BaseException: pass",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/eval/suite.py:948",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_eval_suite__acli._drop_partial_mcp_state.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L13 except BaseException: pass",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/eval/suite.py:933",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_models_moonshot_moonshot__MoonShot._extract_file_content.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L34 except Exception: continue in status poll loop",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/models/moonshot/moonshot.py:188",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_os_mcp_auth_agno___rsa_public_keys.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L12 except Exception: continue (plain comment, not noqa)",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/os/mcp_auth_agno.py:169",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_os_mcp_auth_builtin___AgentOSAuthorizationServer._verify_any.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L6 except Exception: continue",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/os/mcp_auth_builtin.py:554",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_os_routers_filesystem_utils___listed_filesystem_ids.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L45 except Exception: continue",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/os/routers/filesystem/utils.py:151",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_os_routers_knowledge_knowledge__process_content.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L28 except Exception: continue and L72 except Exception: pass",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/os/routers/knowledge/knowledge.py:1778",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_registry_registry__Registry._is_duplicate_tool.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L21 except Exception: continue",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/registry/registry.py:614",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_tools_file_file__FileTools.search_content.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L57 except Exception: continue around read_text",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/tools/file/file.py:353",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_tools_mcp_mcp__MCPTools._safe_cleanup.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L6 and L17 except BaseException: pass",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/tools/mcp/mcp.py:944",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_tools_mcp_mcp__MCPTools.cleanup_run_session.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L21 and L29 except BaseException: pass",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/tools/mcp/mcp.py:895",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_tools_studio__StudioTools._connect_unconnected_mcp_toolkits._connect_and_release.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L34 except BaseException: pass",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/tools/studio.py:838",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_tools_studio__StudioTools._connect_unconnected_mcp_toolkits._run.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L15 except BaseException: pass around shutdown_asyncgens",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/tools/studio.py:884",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_tools_studio_runner__StudioRunnerTools._cross_namespace_hint.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L23 except Exception: continue",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/tools/studio_runner.py:2815",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_tools_workspace__Workspace._search_content.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L36 except Exception: continue around read_text",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/tools/workspace.py:828",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_utils_agent__collect_background_metrics.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L17 except BaseException: pass",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/utils/agent.py:212",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_utils_json_schema__get_json_schema_for_arg.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L46 except Exception: continue",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/utils/json_schema.py:99",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agnoctl_agnoctl_clients___init____configured_sources.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "L13 except Exception: continue",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agnoctl/agnoctl/clients/__init__.py:68",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
  }
 ]

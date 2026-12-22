@@ -1,0 +1,25 @@
+def _is_duplicate_tool(self, tool: Any) -> bool:
+        """Whether an equivalent tool is already registered (see ``add_tool``)."""
+        if isinstance(tool, Toolkit):
+            key = (type(tool), tool.name, frozenset(tool.functions))
+            for existing in self.tools:
+                if existing is tool:
+                    return True
+                if (
+                    isinstance(existing, Toolkit)
+                    and (type(existing), existing.name, frozenset(existing.functions)) == key
+                ):
+                    return True
+            return False
+
+        for existing in self.tools:
+            if existing is tool:
+                return True
+            try:
+                if existing == tool:
+                    return True
+            except Exception:
+                # A callable with a pathological __eq__ should not block the add;
+                # fall back to keeping both, which is the safe direction.
+                continue
+        return False

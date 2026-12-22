@@ -1,0 +1,8 @@
+def _verify_any(self, token: str, expected_token_use: str) -> Optional[Dict[str, Any]]:
+        """Verify against any active signing key (the dual-key rotation overlap)."""
+        for _, issuer in self._issuers:
+            try:
+                return issuer.verify_token(token, expected_token_use=expected_token_use)
+            except Exception:
+                continue
+        return None

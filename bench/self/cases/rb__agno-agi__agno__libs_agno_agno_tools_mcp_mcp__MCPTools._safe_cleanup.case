@@ -1,0 +1,22 @@
+async def _safe_cleanup(self) -> None:
+        """Close any partially-entered MCP contexts"""
+        if self._session_context is not None:
+            try:
+                await self._session_context.__aexit__(None, None, None)
+            except BaseException:
+                pass
+            self._session_context = None
+            self.session = None
+
+        if self._context is not None:
+            try:
+                await self._context.aclose()
+            except BaseException:
+                try:
+                    await self._context.__aexit__(None, None, None)
+                except BaseException:
+                    pass
+            self._context = None
+
+        self._active_contexts = []
+        self._initialized = False

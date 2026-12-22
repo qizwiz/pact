@@ -1,0 +1,20 @@
+def _rsa_public_keys(verification_keys: Sequence[str], jwks: Iterable[Any] = ()) -> Dict[str, Any]:
+    """The RSA public keys a JWT validator holds, by thumbprint. It leaves out HMAC secrets
+    and keys of other types, because Agno signs sign-in assertions with RS256."""
+    from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey, RSAPublicKey
+    from jwt.algorithms import RSAAlgorithm
+
+    candidates = [jwk.key for jwk in jwks if jwk.public_key_use in (None, "sig")]
+    for text in verification_keys:
+        try:
+            # The same parser PyJWT applies to a key string when it verifies RS256.
+            candidates.append(RSAAlgorithm(RSAAlgorithm.SHA256).prepare_key(text))
+        except Exception:  # an HMAC secret, or a key of another type
+            continue
+    keys: Dict[str, Any] = {}
+    for key in candidates:
+        if isinstance(key, RSAPrivateKey):
+            key = key.public_key()
+        if isinstance(key, RSAPublicKey):
+            keys[_thumbprint(key)] = key
+    return keys
