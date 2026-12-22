@@ -846,5 +846,45 @@
   "source": "openai/swarm@6af0b4caf37d:swarm/core.py:231",
   "licence": "MIT",
   "reason": "completion.choices[0] read straight from get_chat_completion result with no guard or except"
+ },
+ {
+  "case": "wild__lm-sys__FastChat__fastchat_serve_api_provider__openai_api_stream_iter.case",
+  "label": "BUG",
+  "family": "wild-FastChat",
+  "source": "lm-sys/FastChat@587d5cfa1609:fastchat/serve/api_provider.py:268",
+  "licence": "Apache-2.0",
+  "reason": "stream path guarded by len(chunk.choices)>0, but non-stream path reads res.choices[0] unguarded"
+ },
+ {
+  "case": "wild__lm-sys__FastChat__fastchat_serve_api_provider__p2l_api_stream_iter.case",
+  "label": "SAFE",
+  "family": "wild-FastChat",
+  "source": "lm-sys/FastChat@587d5cfa1609:fastchat/serve/api_provider.py:428",
+  "licence": "Apache-2.0",
+  "reason": "every chunk.choices[0] read is inside if len(chunk.choices) > 0"
+ },
+ {
+  "case": "wild__lm-sys__FastChat__fastchat_serve_api_provider__mistral_api_stream_iter.case",
+  "label": "BUG",
+  "family": "wild-FastChat",
+  "source": "lm-sys/FastChat@587d5cfa1609:fastchat/serve/api_provider.py:919",
+  "licence": "Apache-2.0",
+  "reason": "chunk.data.choices[0] read in stream loop with no length/truth test or IndexError handler"
+ },
+ {
+  "case": "wild__lm-sys__FastChat__fastchat_serve_monitor_classify_label__chat_completion_openai.case",
+  "label": "SAFE",
+  "family": "wild-FastChat",
+  "source": "lm-sys/FastChat@587d5cfa1609:fastchat/serve/monitor/classify/label.py:45",
+  "licence": "Apache-2.0",
+  "reason": "completion.choices[0] read inside try whose except Exception catches IndexError, breaks and returns default output"
+ },
+ {
+  "case": "wild__lm-sys__FastChat__fastchat_serve_monitor_criteria_labeling__chat_completion_openai.case",
+  "label": "BUG",
+  "family": "wild-FastChat",
+  "source": "lm-sys/FastChat@587d5cfa1609:fastchat/serve/monitor/criteria_labeling.py:70",
+  "licence": "Apache-2.0",
+  "reason": "completion.choices[0] in try, but excepts cover only openai errors and KeyError, so IndexError propagates"
  }
 ]

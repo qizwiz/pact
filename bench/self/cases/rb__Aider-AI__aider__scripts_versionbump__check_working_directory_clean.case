@@ -1,0 +1,5 @@
+def check_working_directory_clean():
+    status = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout
+    if status:
+        print("Error: Working directory is not clean.")
+        sys.exit(1)

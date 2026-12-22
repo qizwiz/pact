@@ -987,6 +987,42 @@ def _mentions_output(expr, names) -> bool:
     )
 
 
+def _chained_output_tested(fn, call, parents) -> bool:
+    """`x = subprocess.run(...).stdout.strip()` and x (or a value built from it) is
+    then tested in a condition: the outcome is read from the output."""
+    up = parents.get(call)
+    if not (isinstance(up, pyast.Attribute) and up.attr in ("stdout", "stderr")):
+        return False
+    node = up
+    while isinstance(parents.get(node), (pyast.Attribute, pyast.Call)):
+        node = parents[node]
+    owner = parents.get(node)
+    if not (isinstance(owner, pyast.Assign) and owner.value is node):
+        return False
+    derived = {t.id for t in owner.targets if isinstance(t, pyast.Name)}
+    line = call.lineno
+    changed = True
+    while changed:
+        changed = False
+        for n in pyast.walk(fn):
+            if (
+                isinstance(n, pyast.Assign)
+                and getattr(n, "lineno", 0) > line
+                and _names_in(n.value) & derived
+            ):
+                for t in n.targets:
+                    if isinstance(t, pyast.Name) and t.id not in derived:
+                        derived.add(t.id)
+                        changed = True
+    for n in pyast.walk(fn):
+        if getattr(n, "lineno", 0) <= line:
+            continue
+        if isinstance(n, (pyast.If, pyast.While, pyast.IfExp, pyast.Assert)):
+            if _names_in(n.test) & derived:
+                return True
+    return False
+
+
 def _exit_code_read(fn, call, stmt, parents) -> bool:
     """The call's exit code is read: subprocess.run(...).returncode directly, a
     result stored on an attribute (self.proc = ...) whose .returncode/.poll()/.wait()
@@ -1070,13 +1106,18 @@ def _checks_output_file_after(fn, call, line: int) -> bool:
 
 
 def _loop_sources(fn) -> dict:
-    """name -> iterables it is bound to by a for loop or comprehension in fn."""
+    """name -> iterables it is bound to by a for loop or comprehension in fn, and
+    `with open(path) as f`: f -> open(path)."""
     out: dict = {}
     for n in pyast.walk(fn):
         if isinstance(n, (pyast.For, pyast.AsyncFor, pyast.comprehension)):
             for t in pyast.walk(n.target):
                 if isinstance(t, pyast.Name):
                     out.setdefault(t.id, []).append(n.iter)
+        elif isinstance(n, (pyast.With, pyast.AsyncWith)):
+            for item in n.items:
+                if isinstance(item.optional_vars, pyast.Name):
+                    out.setdefault(item.optional_vars.id, []).append(item.context_expr)
     return out
 
 
@@ -3272,6 +3313,8 @@ def _scan_file_subprocess_exit_code(path: str) -> list[FailureEvidence]:
                     continue
             if _exit_code_read(fn, node, stmt, sub_parents):
                 continue
+            if _chained_output_tested(fn, node, sub_parents):
+                continue
             # result dropped, but success is read from the file the command writes
             if isinstance(stmt, pyast.Expr) and _checks_output_file_after(
                 fn, node, node.lineno
@@ -3559,35 +3602,28 @@ LLM_RESPONSE_UNGUARDED_FLOW = FailureMode(
 # ---------------------------------------------------------------------------
 
 
+_JSON_ERRORS = frozenset(
+    {"ValueError", "Exception", "BaseException", "JSONDecodeError"}
+)
+
+
+def _names_json_error(t) -> bool:
+    """ValueError, Exception, BaseException, or JSONDecodeError under any path
+    (`JSONDecodeError`, `json.JSONDecodeError`, `json.decoder.JSONDecodeError`)."""
+    if isinstance(t, pyast.Name):
+        return t.id in _JSON_ERRORS
+    if isinstance(t, pyast.Attribute):
+        return t.attr == "JSONDecodeError"
+    if isinstance(t, pyast.Tuple):
+        return any(_names_json_error(e) for e in t.elts)
+    return False
+
+
 def _try_catches_json_error(handler: pyast.ExceptHandler) -> bool:
-    """True if except handler catches json.JSONDecodeError, ValueError, or Exception."""
+    """True if except handler catches a JSON decode error, ValueError, or Exception."""
     if handler.type is None:  # bare except:
         return True
-    if isinstance(handler.type, pyast.Attribute):
-        if (
-            isinstance(handler.type.value, pyast.Name)
-            and handler.type.value.id == "json"
-            and handler.type.attr == "JSONDecodeError"
-        ):
-            return True
-    if isinstance(handler.type, pyast.Name):
-        return handler.type.id in {"ValueError", "Exception", "BaseException"}
-    if isinstance(handler.type, pyast.Tuple):
-        for elt in handler.type.elts:
-            if isinstance(elt, pyast.Name) and elt.id in {
-                "ValueError",
-                "Exception",
-                "BaseException",
-            }:
-                return True
-            if (
-                isinstance(elt, pyast.Attribute)
-                and isinstance(elt.value, pyast.Name)
-                and elt.value.id == "json"
-                and elt.attr == "JSONDecodeError"
-            ):
-                return True
-    return False
+    return _names_json_error(handler.type)
 
 
 def _is_in_json_guarded_try(

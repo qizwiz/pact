@@ -1,0 +1,77 @@
+--- a/failure_mode.py
++++ b/failure_mode.py
+@@ -1070,13 +1070,18 @@
+ 
+ 
+ def _loop_sources(fn) -> dict:
+-    """name -> iterables it is bound to by a for loop or comprehension in fn."""
++    """name -> iterables it is bound to by a for loop or comprehension in fn, and
++    `with open(path) as f`: f -> open(path)."""
+     out: dict = {}
+     for n in pyast.walk(fn):
+         if isinstance(n, (pyast.For, pyast.AsyncFor, pyast.comprehension)):
+             for t in pyast.walk(n.target):
+                 if isinstance(t, pyast.Name):
+                     out.setdefault(t.id, []).append(n.iter)
++        elif isinstance(n, (pyast.With, pyast.AsyncWith)):
++            for item in n.items:
++                if isinstance(item.optional_vars, pyast.Name):
++                    out.setdefault(item.optional_vars.id, []).append(item.context_expr)
+     return out
+ 
+ 
+@@ -3559,35 +3564,28 @@
+ # ---------------------------------------------------------------------------
+ 
+ 
++_JSON_ERRORS = frozenset(
++    {"ValueError", "Exception", "BaseException", "JSONDecodeError"}
++)
++
++
++def _names_json_error(t) -> bool:
++    """ValueError, Exception, BaseException, or JSONDecodeError under any path
++    (`JSONDecodeError`, `json.JSONDecodeError`, `json.decoder.JSONDecodeError`)."""
++    if isinstance(t, pyast.Name):
++        return t.id in _JSON_ERRORS
++    if isinstance(t, pyast.Attribute):
++        return t.attr == "JSONDecodeError"
++    if isinstance(t, pyast.Tuple):
++        return any(_names_json_error(e) for e in t.elts)
++    return False
++
++
+ def _try_catches_json_error(handler: pyast.ExceptHandler) -> bool:
+-    """True if except handler catches json.JSONDecodeError, ValueError, or Exception."""
++    """True if except handler catches a JSON decode error, ValueError, or Exception."""
+     if handler.type is None:  # bare except:
+         return True
+-    if isinstance(handler.type, pyast.Attribute):
+-        if (
+-            isinstance(handler.type.value, pyast.Name)
+-            and handler.type.value.id == "json"
+-            and handler.type.attr == "JSONDecodeError"
+-        ):
+-            return True
+-    if isinstance(handler.type, pyast.Name):
+-        return handler.type.id in {"ValueError", "Exception", "BaseException"}
+-    if isinstance(handler.type, pyast.Tuple):
+-        for elt in handler.type.elts:
+-            if isinstance(elt, pyast.Name) and elt.id in {
+-                "ValueError",
+-                "Exception",
+-                "BaseException",
+-            }:
+-                return True
+-            if (
+-                isinstance(elt, pyast.Attribute)
+-                and isinstance(elt.value, pyast.Name)
+-                and elt.value.id == "json"
+-                and elt.attr == "JSONDecodeError"
+-            ):
+-                return True
+-    return False
++    return _names_json_error(handler.type)
+ 
+ 
+ def _is_in_json_guarded_try(

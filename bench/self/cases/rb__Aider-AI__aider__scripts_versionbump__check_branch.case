@@ -1,0 +1,7 @@
+def check_branch():
+    branch = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True
+    ).stdout.strip()
+    if branch != "main":
+        print("Error: Not on the main branch.")
+        sys.exit(1)

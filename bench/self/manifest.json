@@ -1916,5 +1916,59 @@
   "source": "agno-agi/agno@2b8fadef9a9b:libs/agnoctl/agnoctl/clients/__init__.py:68",
   "licence": "Apache-2.0",
   "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__Aider-AI__aider__aider_analytics__Analytics.load_data.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "json.loads inside try catching json.decoder.JSONDecodeError",
+  "source": "Aider-AI/aider@5dc9490bb35f:aider/analytics.py:155",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__Aider-AI__aider__aider_coders_base_coder__Coder.parse_partial_args.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "every json.loads is inside a try catching JSONDecodeError",
+  "source": "Aider-AI/aider@5dc9490bb35f:aider/coders/base_coder.py:2338",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__Aider-AI__aider__benchmark_benchmark__run_test_real.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "line 31 guarded by JSONDecodeError; line 46 parses a file whose path is built from the .json literal '.meta/config.json'",
+  "source": "Aider-AI/aider@5dc9490bb35f:benchmark/benchmark.py:679",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__Aider-AI__aider__scripts_versionbump__check_branch.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "QUIET",
+  "reason": "branch is derived from .stdout and tested in an if",
+  "source": "Aider-AI/aider@5dc9490bb35f:scripts/versionbump.py:14",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__Aider-AI__aider__scripts_versionbump__check_main_branch_up_to_date.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "QUIET",
+  "reason": "fetch has check=True; every other run's stdout-derived name is tested in an if comparison",
+  "source": "Aider-AI/aider@5dc9490bb35f:scripts/versionbump.py:32",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__Aider-AI__aider__scripts_versionbump__check_working_directory_clean.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "QUIET",
+  "reason": "status is .stdout and tested in an if",
+  "source": "Aider-AI/aider@5dc9490bb35f:scripts/versionbump.py:24",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
  }
 ]

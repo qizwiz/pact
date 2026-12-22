@@ -3,6 +3,7 @@ crewAIInc/crewAI
 eosphoros-ai/DB-GPT
 geekan/MetaGPT
 langchain-ai/langchain
+lm-sys/FastChat
 microsoft/promptflow
 openai/swarm
 run-llama/llama_index

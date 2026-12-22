@@ -1,0 +1,40 @@
+[
+ {
+  "cand": "cand_0",
+  "grown": 186,
+  "wild": 111,
+  "self": 240,
+  "held": 24,
+  "changed": [
+   "failure_mode.py:_loop_sources",
+   "failure_mode.py:_names_json_error",
+   "failure_mode.py:_try_catches_json_error"
+  ],
+  "novelty": [
+   "NOVEL",
+   "NOVEL"
+  ],
+  "new_shape": true,
+  "diff": "bench/archive/20261222_4/cand_0.diff"
+ },
+ {
+  "cand": "cand_1",
+  "grown": 186,
+  "wild": 111,
+  "self": 243,
+  "held": 24,
+  "changed": [
+   "failure_mode.py:_chained_output_tested",
+   "failure_mode.py:_loop_sources",
+   "failure_mode.py:_names_json_error",
+   "failure_mode.py:_scan_file_subprocess_exit_code",
+   "failure_mode.py:_try_catches_json_error"
+  ],
+  "novelty": [
+   "NOVEL",
+   "NOVEL"
+  ],
+  "new_shape": true,
+  "diff": "bench/archive/20261222_4/cand_1.diff"
+ }
+]
