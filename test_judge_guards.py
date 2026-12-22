@@ -159,3 +159,14 @@ def test_winner_cannot_land_the_judge_or_change_existing_cases(tmp_path):
     assert (result / f"files/bench/self/cases/{old}").read_text() == (
         HERE / f"bench/self/cases/{old}"
     ).read_text()
+
+
+def test_archive_keeps_an_earlier_round_of_the_same_night(tmp_path, monkeypatch):
+    adir = tmp_path / "archive"
+    adir.mkdir()
+    (adir / "20990101.json").write_text("[]\n")
+    monkeypatch.setattr(judge, "HERE", tmp_path)
+    result = tmp_path / "result"
+    judge.archive(result, "20990101", tmp_path, [{"cand": "cand_0", "changed": ["f"]}])
+    assert (result / "files/bench/archive/20990101_2.json").exists()
+    assert not (result / "files/bench/archive/20990101.json").exists()

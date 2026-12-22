@@ -274,6 +274,11 @@ def archive(result: Path, night: str, cands: Path, passed: list[dict]) -> None:
         except ValueError:
             continue
     seen = [set(e.get("changed", [])) for e in old]
+    # A second round on the same night keeps the first round's entries.
+    base, k = night, 1
+    while (adir / f"{night}.json").exists():
+        k += 1
+        night = f"{base}_{k}"
     rows = []
     for p in passed:
         changed = set(p["changed"])
