@@ -10,15 +10,24 @@ the scanned code. A file that can not be read or parsed returns [].
 
 ## What to report
 
-An exception handler that hides every error and does nothing about it:
-- a bare `except:`, or `except Exception:` / `except BaseException:`
-- whose body does nothing with the error: only `pass`, `...`, or `continue`.
+- Every bare `except:`, whatever its body, unless the body is only a bare `raise`:
+  it also catches KeyboardInterrupt and SystemExit, so even a handler that logs or
+  returns a fallback turns Ctrl-C into a fallback.
+- `except Exception:` / `except BaseException:` whose body does nothing with the
+  error: only `pass`, `...`, or `continue`.
 Report the line of the `except`.
 
 ## What not to report
 
-- A handler that logs, re-raises, returns or assigns a fallback, records the error
-  or does any other real work: it handles the error.
+- An `except Exception:` / `except BaseException:` handler that logs, re-raises,
+  returns or assigns a fallback, records the error or does any other real work: it
+  handles the error.
+- A silent handler whose `try` sits inside another `except` block: a last-resort
+  fallback while an error is already being handled (e.g. a cleanup that may fail
+  again inside the outer handler).
+- A silent handler whose `try` body is at most 3 statements that only probe types
+  or attributes (`isinstance`, `issubclass`, `getattr`, `hasattr`, `inspect.*`):
+  the exception is used as control flow.
 - A narrow handler (`except KeyError:`, `except (OSError, ValueError):`).
 - Handlers inside test functions (a function whose name starts with `test`):
   a test that swallows errors on purpose is the test's business.
