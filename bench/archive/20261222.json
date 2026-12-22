@@ -18,7 +18,7 @@
    "REPEAT"
   ],
   "new_shape": true,
-  "response": "bench/archive/20261222/cand_0.md"
+  "diff": "bench/archive/20261222/cand_0.diff"
  },
  {
   "cand": "cand_1",
@@ -37,7 +37,7 @@
    "REPEAT"
   ],
   "new_shape": true,
-  "response": "bench/archive/20261222/cand_1.md"
+  "diff": "bench/archive/20261222/cand_1.diff"
  },
  {
   "cand": "cand_2",
@@ -62,6 +62,6 @@
    "REPEAT"
   ],
   "new_shape": true,
-  "response": "bench/archive/20261222/cand_2.md"
+  "diff": "bench/archive/20261222/cand_2.diff"
  }
 ]

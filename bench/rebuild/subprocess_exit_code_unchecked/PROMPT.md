@@ -27,6 +27,8 @@ Report the line of the call.
   command writes exists (`.exists()`): success is read from the file.
 - `subprocess.check_call` / `check_output` (they raise on failure).
 - Calls inside test functions (name starts with `test`).
+- A call whose first line carries a `# noqa` comment: the developer has marked it
+  deliberate.
 - Only returning `proc.stdout` without testing it does NOT count as handling it.
 
 ## Deliverable

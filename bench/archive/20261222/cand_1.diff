@@ -1,0 +1,61 @@
+--- a/failure_mode.py
++++ b/failure_mode.py
+@@ -3552,6 +3552,34 @@
+     return False
+ 
+ 
++def _bound_names(t) -> list:
++    """Names an assignment target binds: x, or the names in (a, b) / [a, *b]."""
++    if isinstance(t, pyast.Name):
++        return [t.id]
++    if isinstance(t, pyast.Starred):
++        return _bound_names(t.value)
++    if isinstance(t, (pyast.Tuple, pyast.List)):
++        return [x for e in t.elts for x in _bound_names(e)]
++    return []
++
++
++_URL_SINK_OWNERS = {"requests", "httpx"}
++
++
++def _sink_args(call) -> list:
++    """Only the argument that makes a sink dangerous: getattr's attribute name, a
++    request's URL. Elsewhere every argument counts."""
++    f = call.func
++    if isinstance(f, pyast.Name) and f.id == "getattr":
++        return list(call.args[1:2]) + [
++            k.value for k in call.keywords if k.arg == "name"
++        ]
++    if isinstance(f, pyast.Attribute) and pyast.unparse(f.value) in _URL_SINK_OWNERS:
++        first = call.args[1:2] if f.attr == "request" else call.args[0:1]
++        return list(first) + [k.value for k in call.keywords if k.arg == "url"]
++    return list(call.args) + [k.value for k in call.keywords]
++
++
+ def _tainted_names(fn) -> set:
+     """Names that hold a model-chosen tool name or arguments, or values built from them."""
+     tainted: set = set()
+@@ -3567,9 +3595,11 @@
+                 if dirty:
+                     targets = n.targets if isinstance(n, pyast.Assign) else [n.target]
+                     for t in targets:
+-                        for x in pyast.walk(t):
+-                            if isinstance(x, pyast.Name) and x.id not in tainted:
+-                                tainted.add(x.id)
++                        # `x = ...` and `a, b = ...` taint the names; `obj.attr = ...`
++                        # or `d[k] = ...` taints neither obj nor d as a whole.
++                        for x in _bound_names(t):
++                            if x not in tainted:
++                                tainted.add(x)
+                                 changed = True
+             elif isinstance(n, pyast.For):
+                 if (
+@@ -3636,7 +3666,7 @@
+                 continue
+             used = set()
+             direct = False
+-            for a in list(n.args) + [k.value for k in n.keywords]:
++            for a in _sink_args(n):
+                 used |= _names_in(a) & tainted
+                 direct = direct or any(_is_tool_source(x) for x in pyast.walk(a))
+             if not used and not direct:

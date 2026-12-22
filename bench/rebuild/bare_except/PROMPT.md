@@ -22,6 +22,8 @@ Report the line of the `except`.
 - A narrow handler (`except KeyError:`, `except (OSError, ValueError):`).
 - Handlers inside test functions (a function whose name starts with `test`):
   a test that swallows errors on purpose is the test's business.
+- A handler whose `except` line carries a `# noqa` or `# pragma: no cover` comment
+  (any code after it, e.g. `# noqa: S110`): the developer has marked it deliberate.
 
 ## Deliverable
 

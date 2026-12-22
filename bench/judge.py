@@ -25,7 +25,8 @@ change the judge, either tonight or by landing it for tomorrow. It wins only if 
      scored under neutral names; and the two blind reads of candidates/reads.json don't
      both call it SPECIAL
 Every candidate that passes, winner or not, is kept in bench/archive/<night>.json
-with the functions it changed and its answer, for later nights' prompts.
+with the functions it changed and its diff (<night>/<cand>.diff), for later nights'
+prompts.
 The best winner's files go to RESULT_DIR/files/, except the judge's own files
 (PROTECTED_FILES, bench/rebuild/, bench/archive/, .github/) and every case and label
 already in a bench: a winner may add new cases, never change or remove existing ones
@@ -37,6 +38,7 @@ from __future__ import annotations
 
 import ast
 import datetime
+import difflib
 import importlib.util
 import json
 import os
@@ -245,6 +247,22 @@ def _changed_functions(code: dict[str, Path]) -> list[str]:
     return out
 
 
+def code_diff(code: dict[str, Path]) -> str:
+    """A unified diff of the candidate's files against this checkout: what it changed,
+    a few KB, instead of its whole answer."""
+    out = []
+    for rel, f in sorted(code.items()):
+        old_p = REPO / rel
+        old = (
+            old_p.read_text(errors="replace").splitlines(keepends=True)
+            if old_p.exists()
+            else []
+        )
+        new = f.read_text(errors="replace").splitlines(keepends=True)
+        out += difflib.unified_diff(old, new, f"a/{rel}", f"b/{rel}")
+    return "".join(out)
+
+
 def archive(result: Path, night: str, cands: Path, passed: list[dict]) -> None:
     """Keep every candidate that passed, winner or not, with what it changed, so later
     nights can build on it and novelty can be judged against everything kept."""
@@ -260,12 +278,12 @@ def archive(result: Path, night: str, cands: Path, passed: list[dict]) -> None:
     for p in passed:
         changed = set(p["changed"])
         p["new_shape"] = bool(changed) and changed not in seen
-        resp = cands / p["cand"] / "response.md"
-        if resp.exists():
-            dst = result / "files" / "bench" / "archive" / night / f"{p['cand']}.md"
+        text = p.pop("diff_text", "")
+        if text:
+            dst = result / "files" / "bench" / "archive" / night / f"{p['cand']}.diff"
             dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text(resp.read_text())
-            p["response"] = f"bench/archive/{night}/{p['cand']}.md"
+            dst.write_text(text)
+            p["diff"] = f"bench/archive/{night}/{p['cand']}.diff"
         rows.append(p)
     if rows:
         out = result / "files" / "bench" / "archive" / f"{night}.json"
@@ -507,6 +525,7 @@ def main(argv=None):
                     self=m["self"],
                     held=m["held"],
                     changed=_changed_functions(code),
+                    diff_text=code_diff(code),
                     novelty=reads.get(d.name, {}).get("novel", []),
                 )
             )

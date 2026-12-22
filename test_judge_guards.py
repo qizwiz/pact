@@ -62,17 +62,22 @@ def test_changed_functions_and_archive(tmp_path):
     code = _cand(tmp_path, "def _new_helper():\n    return 1")
     changed = judge._changed_functions(code)
     assert changed == ["failure_mode.py:_new_helper"]
+    diff = judge.code_diff(code)
+    assert diff.startswith("--- a/failure_mode.py") and "+def _new_helper():" in diff
+    assert len(diff) < 2000  # the change, not the whole file
     cands = tmp_path / "cands"
     (cands / "cand_0").mkdir(parents=True)
-    (cands / "cand_0" / "response.md").write_text("answer")
     result = tmp_path / "result"
     judge.archive(
-        result, "20991231", cands, [dict(cand="cand_0", changed=changed, novelty=[])]
+        result,
+        "20991231",
+        cands,
+        [dict(cand="cand_0", changed=changed, novelty=[], diff_text=diff)],
     )
     rows = json.loads((result / "files/bench/archive/20991231.json").read_text())
-    assert rows[0]["new_shape"] is True
-    assert rows[0]["response"] == "bench/archive/20991231/cand_0.md"
-    assert (result / "files/bench/archive/20991231/cand_0.md").read_text() == "answer"
+    assert rows[0]["new_shape"] is True and "diff_text" not in rows[0]
+    assert rows[0]["diff"] == "bench/archive/20991231/cand_0.diff"
+    assert (result / "files/bench/archive/20991231/cand_0.diff").read_text() == diff
 
 
 def test_reads_can_only_block(tmp_path):

@@ -257,8 +257,9 @@ def archive_part(limit: int = 3, chars: int = 1500) -> str:
     entries = []
     for night, r in rows[:limit]:
         text = ""
-        if r.get("response") and (REPO / r["response"]).exists():
-            text = (REPO / r["response"]).read_text()[:chars]
+        ref = r.get("diff") or r.get("response")
+        if ref and (REPO / ref).exists():
+            text = (REPO / ref).read_text()[:chars]
         entries.append(
             f"#### {night} {r['cand']}: changed {', '.join(r.get('changed', [])[:8])}; "
             f"grown {r.get('grown')}, wild {r.get('wild')}, self {r.get('self')}\n"
