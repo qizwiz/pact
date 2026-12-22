@@ -1,0 +1,25 @@
+def request_authorization(request: Any) -> Optional[RunAuthorization]:
+    from agno.os.auth import _authorization_context, _provider_for
+
+    if getattr(request.state, "is_internal_service", False):
+        raw = request.headers.get(AUTHORIZATION_HEADER)
+        # Only the authenticated executor may supply a persisted authority snapshot.
+        if raw:
+            snapshot = json.loads(raw)
+            return restore_authorization(request.app, snapshot)
+        if not getattr(request.state, "authorization_enabled", False):
+            return None
+        # Legacy schedules have no caller grants. Their target can still run, but
+        # platform tools must not inherit the executor's broad transport scopes.
+        from agno.os.auth import _default_authorization_provider
+
+        return RunAuthorization(_default_authorization_provider(), AuthorizationContext(), enforce_tools=False)
+    is_service_account = getattr(request.state, "service_account_name", None) is not None
+    if not is_service_account and not getattr(request.state, "authorization_enabled", False):
+        return None
+    return RunAuthorization(
+        _provider_for(request),
+        _authorization_context(request),
+        is_service_account,
+        enforce_tools=False,
+    )

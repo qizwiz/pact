@@ -1,0 +1,106 @@
+def parse_stream_events(self, request: Request, raw_event: SSEEvent) -> Iterator[StreamEvent]:
+        request = self._wire_request(request)
+        if not raw_event.data:
+            return
+        payload = json.loads(raw_event.data)
+        et = payload.get("type")
+        if et == "message_start":
+            msg = payload.get("message", {}) if isinstance(payload.get("message"), dict) else {}
+            yield StreamStartEvent(
+                id=str(msg.get("id")) if msg.get("id") else None,
+                model=str(msg.get("model") or request.model),
+            )
+            return
+        if et == "content_block_start":
+            block = payload.get("content_block", {}) if isinstance(payload.get("content_block"), dict) else {}
+            if block.get("type") == "tool_use":
+                # A streamed tool_use block opens with input: {} and the
+                # arguments arrive as input_json_delta fragments; the empty
+                # object is a placeholder, not a fragment. Serialising it
+                # produced "{}" + '{"city": ...}' — unparseable — the day
+                # the first streaming tool call was pinned (2026-09-02). A
+                # non-empty input on the start frame is kept verbatim.
+                start_input = block.get("input")
+                yield StreamDeltaEvent(
+                    delta=ToolCallDelta(
+                        input=json.dumps(start_input, separators=(",", ":")) if isinstance(start_input, dict) and start_input else ("" if isinstance(start_input, dict) else str(start_input or "")),
+                        part_index=int(payload.get("index", 0) or 0),
+                        id=str(block.get("id") or "") or None,
+                        name=str(block.get("name") or "") or None,
+                    )
+                )
+                return
+            if block.get("type") == "redacted_thinking" and block.get("data") is not None:
+                # MAP-7 rule 11: an empty thinking delta opens the hidden
+                # block; its replay state is the block's only content.  The
+                # block has no interior frames, so the state is emitted here
+                # (the adapter is stateless per frame) and the trace reads the
+                # same as an emission at content_block_stop.
+                idx = int(payload.get("index", 0) or 0)
+                yield StreamDeltaEvent(delta=ThinkingDelta(text="", part_index=idx))
+                yield StreamDeltaEvent(
+                    delta=ContinuationDelta(
+                        provider="anthropic",
+                        kind="redacted_thinking",
+                        data={"data": block.get("data")},
+                        part_index=idx,
+                    )
+                )
+            return
+        if et == "content_block_delta":
+            delta = payload.get("delta", {}) if isinstance(payload.get("delta"), dict) else {}
+            idx = int(payload.get("index", 0) or 0)
+            dtype = delta.get("type")
+            if dtype == "text_delta":
+                yield StreamDeltaEvent(delta=TextDelta(text=str(delta.get("text") or ""), part_index=idx))
+            elif dtype == "input_json_delta":
+                yield StreamDeltaEvent(delta=ToolCallDelta(input=str(delta.get("partial_json") or ""), part_index=idx))
+            elif dtype == "thinking_delta":
+                yield StreamDeltaEvent(delta=ThinkingDelta(text=str(delta.get("thinking") or ""), part_index=idx))
+            elif dtype == "signature_delta" and delta.get("signature"):
+                yield StreamDeltaEvent(
+                    delta=ContinuationDelta(
+                        provider="anthropic",
+                        kind="thinking_signature",
+                        data={"signature": str(delta.get("signature"))},
+                        part_index=idx,
+                    )
+                )
+            elif dtype in {"citation_delta", "citations_delta"}:
+                citation = delta.get("citation", {}) if isinstance(delta.get("citation"), dict) else delta
+                yield StreamDeltaEvent(delta=CitationDelta(
+                    part_index=idx,
+                    text=str(citation.get("cited_text") or citation.get("text") or "") or None,
+                    url=str(citation.get("url") or "") or None,
+                    title=str(citation.get("title") or "") or None,
+                ))
+            return
+        if et == "message_delta":
+            # Anthropic sends the authoritative stop_reason and final usage here;
+            # message_stop is just the terminator and carries neither.
+            delta = payload.get("delta", {}) if isinstance(payload.get("delta"), dict) else {}
+            usage_payload = payload.get("usage", {}) if isinstance(payload.get("usage"), dict) else {}
+            usage = _usage_from_anthropic(usage_payload) if usage_payload else None
+            stop_reason = delta.get("stop_reason")
+            if stop_reason is not None or usage is not None:
+                # MAP-3 (D9, 2026-09-06): this frame supplied usage (and the
+                # stop reason), so it is the end event's provider_data,
+                # verbatim; the bare message_stop contributes nothing.
+                yield StreamEndEvent(
+                    finish_reason=_finish_reason(stop_reason) if stop_reason is not None else None,
+                    usage=usage,
+                    provider_data=payload,
+                )
+            return
+        if et == "message_stop":
+            yield StreamEndEvent()
+            return
+        if et == "error":
+            err = payload.get("error")
+            if isinstance(err, dict):
+                provider_code = str(err.get("type") or err.get("code") or payload.get("code") or "provider")
+                message = str(err.get("message") or payload.get("message") or "")
+            else:
+                provider_code = str(payload.get("code") or payload.get("error_type") or "provider")
+                message = str(payload.get("message") or "")
+            yield StreamErrorEvent(error=self._error_detail(provider_code, message))

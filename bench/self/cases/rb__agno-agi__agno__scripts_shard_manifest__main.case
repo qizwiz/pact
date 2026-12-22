@@ -1,0 +1,18 @@
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest_dir", type=Path)
+    parser.add_argument("--splits", type=int, required=True)
+    args = parser.parse_args()
+
+    manifests = {
+        path.stem: json.loads(path.read_text())
+        for path in args.manifest_dir.glob("*.json")
+    }
+    problems = find_problems(manifests, args.splits)
+    if problems:
+        print("\n".join(problems))
+        return 1
+
+    total = sum(len(manifest["selected"]) for manifest in manifests.values())
+    print(f"{total} tests ran exactly once across {args.splits} shards")
+    return 0

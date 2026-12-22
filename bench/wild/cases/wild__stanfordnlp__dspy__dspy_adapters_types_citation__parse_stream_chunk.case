@@ -1,0 +1,24 @@
+def parse_stream_chunk(cls, chunk) -> Optional["Citations"]:
+    """
+    Parse a stream chunk into Citations.
+
+    Args:
+        chunk: A stream chunk from the LM.
+
+    Returns:
+        A Citations object if the chunk contains citation data, None otherwise.
+    """
+    try:
+        # Listener chunks carry a streamed lm15 citation part under provider_specific_fields.
+        if hasattr(chunk, "choices") and chunk.choices:
+            delta = chunk.choices[0].delta
+            if hasattr(delta, "provider_specific_fields") and delta.provider_specific_fields:
+                citation_data = delta.provider_specific_fields.get("citation")
+                if citation_data:
+                    part = CitationPart(
+                        text=citation_data.get("text"), title=citation_data.get("title"), url=citation_data.get("url"),
+                    )
+                    return cls(citations=[cls.Citation.from_part(part)])
+    except Exception:
+        pass
+    return None

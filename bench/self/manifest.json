@@ -1367,5 +1367,374 @@
   "source": "camel-ai/camel@09d0ffaf6d20:camel/agents/chat_agent.py:490",
   "licence": "Apache-2.0",
   "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__.github_workflow_scripts_benchmarks__measure_walltime.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "line 10 parses results from glob(\"*.json\") the run wrote; command returncode also checked",
+  "source": "stanfordnlp/dspy@58e19f92fea5:.github/workflow_scripts/benchmarks.py:70",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__docs_scripts_publish_versioned_docs__monotonic_aliases.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "line 7 text read from file \"versions.json\", a .json literal in the function",
+  "source": "stanfordnlp/dspy@58e19f92fea5:docs/scripts/publish_versioned_docs.py:130",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__docs_scripts_publish_versioned_docs__require_current_renderer.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "line 3 text read from file \"versions.json\", a .json literal in the function",
+  "source": "stanfordnlp/dspy@58e19f92fea5:docs/scripts/publish_versioned_docs.py:121",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__dspy__vendor_lm15_providers_anthropic__AnthropicLM.parse_stream_events.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 5 json.loads on provider SSE event data, no try",
+  "source": "stanfordnlp/dspy@58e19f92fea5:dspy/_vendor/lm15/providers/anthropic.py:1030",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__dspy__vendor_lm15_providers_gemini__GeminiLM.parse_stream_events.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 8 json.loads on provider SSE event data, no try",
+  "source": "stanfordnlp/dspy@58e19f92fea5:dspy/_vendor/lm15/providers/gemini.py:1124",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__dspy__vendor_lm15_providers_openai__OpenAILM._parse_single_stream_event.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 10 json.loads on provider SSE event data, no try",
+  "source": "stanfordnlp/dspy@58e19f92fea5:dspy/_vendor/lm15/providers/openai.py:1414",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__dspy__vendor_lm15_providers_openai_chat__OpenAIChatLM.parse_stream_events.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 8 json.loads on provider SSE event data, no try",
+  "source": "stanfordnlp/dspy@58e19f92fea5:dspy/_vendor/lm15/providers/openai_chat.py:2146",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__cookbook_02_agents_14_advanced_background_streaming_resume__main.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 22 json.loads (imported as _json) on an SSE chunk from the agent stream, no try",
+  "source": "agno-agi/agno@2b8fadef9a9b:cookbook/02_agents/14_advanced/background_streaming_resume.py:48",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__cookbook_performance_comparison_run_all__run_suite.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "line 44 parses results files from glob(\"*.json\") the suite wrote; path built from a .json literal",
+  "source": "agno-agi/agno@2b8fadef9a9b:cookbook/performance/comparison/run_all.py:119",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__cookbook_performance_run_all__run_suite.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "line 46 parses results files from glob(\"*.json\") the suite wrote; path built from a .json literal",
+  "source": "agno-agi/agno@2b8fadef9a9b:cookbook/performance/run_all.py:50",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_os_authz_run_context__request_authorization.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 8 json.loads on a request header value, no try",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/os/authz/run_context.py:94",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_os_routers_company_heartbeat__get_heartbeat_router.cancel_routine.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 30 json.loads on an HTTP response body; status_code check is not a returncode check, no try",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/os/routers/company/heartbeat.py:729",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_os_routers_company_runs__get_company_runs_router.start_task.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 74 json.loads on a response body, outside any try",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/os/routers/company/runs.py:724",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_sandbox_agentcore_server___load_claim.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 3 try catches only FileNotFoundError; path is a module constant, not a .json literal in the function",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/sandbox/agentcore/server.py:130",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_sandbox_runtime___worker.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "line 2 reads directory / \"request.json\", a path built from a .json literal in the function",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/sandbox/runtime.py:584",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__scripts_shard_manifest__main.case",
+  "check": "json_loads_unguarded",
+  "label": "QUIET",
+  "reason": "line 8 parses manifest files from glob(\"*.json\"); path built from a .json literal",
+  "source": "agno-agi/agno@2b8fadef9a9b:scripts/shard_manifest.py:70",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__.github_workflow_scripts_benchmarks__measure_instructions.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "QUIET",
+  "reason": "line 7 run: stdout-derived ids tested in if; line 16 Popens: exit codes read via process.wait() into check_exit",
+  "source": "stanfordnlp/dspy@58e19f92fea5:.github/workflow_scripts/benchmarks.py:40",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__.github_workflow_scripts_benchmarks__measure_walltime.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "QUIET",
+  "reason": "subprocess.run(...).returncode passed to check_exit",
+  "source": "stanfordnlp/dspy@58e19f92fea5:.github/workflow_scripts/benchmarks.py:70",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__dspy_primitives_local_interpreter__LocalInterpreter.start.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 8 Popen stored; only OSError caught and ready message awaited, exit code never looked at",
+  "source": "stanfordnlp/dspy@58e19f92fea5:dspy/primitives/local_interpreter.py:122",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__stanfordnlp__dspy__dspy_primitives_python_interpreter__PythonInterpreter._popen.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 3 Popen stored on self.deno_process; only FileNotFoundError handled, exit code never looked at",
+  "source": "stanfordnlp/dspy@58e19f92fea5:dspy/primitives/python_interpreter.py:652",
+  "licence": "MIT",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__camel-ai__camel__camel_interpreters_subprocess_interpreter__SubprocessInterpreter.execute_command.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 32 Popen; communicate() stdout/stderr returned untested, returncode never read",
+  "source": "camel-ai/camel@09d0ffaf6d20:camel/interpreters/subprocess_interpreter.py:438",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__camel-ai__camel__camel_runtimes_remote_http_runtime__RemoteHttpRuntime.build.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 7 Popen stored on self.process; exit code never looked at in this function",
+  "source": "camel-ai/camel@09d0ffaf6d20:camel/runtimes/remote_http_runtime.py:55",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__camel-ai__camel__camel_toolkits_hybrid_browser_toolkit_ws_wrapper__WebSocketBrowserWrapper.start.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 11 Popen stored on self.process; no poll/returncode in function, readiness judged by future/websocket only",
+  "source": "camel-ai/camel@09d0ffaf6d20:camel/toolkits/hybrid_browser_toolkit/ws_wrapper.py:302",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__camel-ai__camel__camel_toolkits_terminal_toolkit_terminal_toolkit__TerminalToolkit.shell_exec.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 281 non-blocking Popen stored in session, exit code never checked (line 82 is SAFE: stdout-derived output tested in if)",
+  "source": "camel-ai/camel@09d0ffaf6d20:camel/toolkits/terminal_toolkit/terminal_toolkit.py:757",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__camel-ai__camel__camel_toolkits_web_deploy_toolkit__WebDeployToolkit._serve_static_files.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 48 Popen server; only port availability checked, exit code never looked at",
+  "source": "camel-ai/camel@09d0ffaf6d20:camel/toolkits/web_deploy_toolkit.py:580",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__cookbook_frameworks_reliability_soak__snapshot.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 18 subprocess.run check=False; only .stdout stored in a dict, never tested; returncode never read",
+  "source": "agno-agi/agno@2b8fadef9a9b:cookbook/frameworks/reliability/soak.py:55",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__cookbook_frameworks_reliability_verify__Replica.start.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "QUIET",
+  "reason": "Popen exit status read via self.process.poll() in the while/if that raises when the child exits",
+  "source": "agno-agi/agno@2b8fadef9a9b:cookbook/frameworks/reliability/verify.py:54",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__agno-agi__agno__libs_agno_agno_sandbox_runtime___start.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 23 detached Popen result dropped; no exit code or .exists() check afterwards",
+  "source": "agno-agi/agno@2b8fadef9a9b:libs/agno/agno/sandbox/runtime.py:159",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_agent-plugin-core_python_hook_runner___launch_handoff.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 22 detached Popen result dropped; exit code never looked at",
+  "source": "mem0ai/mem0@01e71093f862:integrations/agent-plugin-core/python/hook_runner.py:97",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_agent-plugin-core_python_telemetry__spawn_flush.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 10 detached Popen result dropped; the .exists() check comes before the call, not after",
+  "source": "mem0ai/mem0@01e71093f862:integrations/agent-plugin-core/python/telemetry.py:557",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_antigravity-plugin_core_hook_runner___launch_handoff.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 22 detached Popen result dropped; exit code never looked at",
+  "source": "mem0ai/mem0@01e71093f862:integrations/antigravity-plugin/core/hook_runner.py:97",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_antigravity-plugin_core_telemetry__spawn_flush.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 10 detached Popen result dropped; the .exists() check comes before the call, not after",
+  "source": "mem0ai/mem0@01e71093f862:integrations/antigravity-plugin/core/telemetry.py:557",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_claude-code-plugin_core_hook_runner___launch_handoff.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 22 detached Popen result dropped; exit code never looked at",
+  "source": "mem0ai/mem0@01e71093f862:integrations/claude-code-plugin/core/hook_runner.py:97",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_claude-code-plugin_core_telemetry__spawn_flush.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 10 detached Popen result dropped; the .exists() check comes before the call, not after",
+  "source": "mem0ai/mem0@01e71093f862:integrations/claude-code-plugin/core/telemetry.py:557",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_codex-plugin_core_hook_runner___launch_handoff.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 22 detached Popen result dropped; exit code never looked at",
+  "source": "mem0ai/mem0@01e71093f862:integrations/codex-plugin/core/hook_runner.py:97",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_codex-plugin_core_telemetry__spawn_flush.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 10 detached Popen result dropped; the .exists() check comes before the call, not after",
+  "source": "mem0ai/mem0@01e71093f862:integrations/codex-plugin/core/telemetry.py:557",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_cursor-plugin_core_hook_runner___launch_handoff.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 22 detached Popen result dropped; exit code never looked at",
+  "source": "mem0ai/mem0@01e71093f862:integrations/cursor-plugin/core/hook_runner.py:97",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_cursor-plugin_core_telemetry__spawn_flush.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 10 detached Popen result dropped; the .exists() check comes before the call, not after",
+  "source": "mem0ai/mem0@01e71093f862:integrations/cursor-plugin/core/telemetry.py:557",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_kimi-plugin_core_hook_runner___launch_handoff.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 22 detached Popen result dropped; exit code never looked at",
+  "source": "mem0ai/mem0@01e71093f862:integrations/kimi-plugin/core/hook_runner.py:97",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_kimi-plugin_core_telemetry__spawn_flush.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 10 detached Popen result dropped; the .exists() check comes before the call, not after",
+  "source": "mem0ai/mem0@01e71093f862:integrations/kimi-plugin/core/telemetry.py:557",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__mem0ai__mem0__integrations_mem0-agent-plugin_core_telemetry__spawn_flush.case",
+  "check": "subprocess_exit_code_unchecked",
+  "label": "FLAG",
+  "reason": "line 10 detached Popen result dropped; the .exists() check comes before the call, not after",
+  "source": "mem0ai/mem0@01e71093f862:integrations/mem0-agent-plugin/core/telemetry.py:557",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
  }
 ]

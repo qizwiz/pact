@@ -5,3 +5,4 @@ geekan/MetaGPT
 langchain-ai/langchain
 microsoft/promptflow
 run-llama/llama_index
+stanfordnlp/dspy

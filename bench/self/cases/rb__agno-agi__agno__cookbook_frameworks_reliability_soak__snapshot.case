@@ -1,0 +1,25 @@
+def snapshot(suites):
+    pids = [r.process.pid for s in suites for r in s.replicas.values() if r.process]
+    sample = {"at": now(), "reserved_attempts": budget(), "replicas": {}}
+    for suite in suites:
+        for name, replica in suite.replicas.items():
+            try:
+                status = suite.client.get(
+                    replica.base + "/health", timeout=5
+                ).status_code
+            except Exception as exc:
+                status = type(exc).__name__
+            sample["replicas"][suite.provider + "-" + name] = {
+                "pid": replica.process.pid,
+                "exit_code": replica.process.poll(),
+                "health": status,
+            }
+    # RSS is for API parent processes; this does not measure the whole SDK tree.
+    sample["parent_resources"] = subprocess.run(
+        ["ps", "-o", "pid=,ppid=,rss=,etime=", "-p", ",".join(map(str, pids))],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    with (STATE / "soak-resources.jsonl").open("a") as output:
+        output.write(json.dumps(sample) + "\n")

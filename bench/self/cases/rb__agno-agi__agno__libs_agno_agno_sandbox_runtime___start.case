@@ -1,0 +1,35 @@
+def _start(root: Path, request: Dict[str, Any]) -> Dict[str, Any]:
+    _validate(request)
+    if _process_start(os.getpid()) is None:
+        raise SandboxError("Sandbox runtime requires Linux process identity tracking")
+    (root / "jobs").mkdir(parents=True, exist_ok=True)
+    directory = _job(root, request["execution_id"])
+    payload = _encode(request)
+    with _lock(root / "dispatch.lock"):
+        identity_path = root / "identity.json"
+        identity = _encode({key: request[key] for key in ("agent_id", "session_id")})
+        if identity_path.exists() and identity_path.read_bytes() != identity:
+            raise SandboxError("A runtime computer belongs to exactly one agent/session")
+        if not identity_path.exists():
+            _atomic(identity_path, identity)
+        if directory.exists():
+            if (directory / "request.json").read_bytes() != payload:
+                raise SandboxError("Execution identity already exists with different input")
+            return {"version": _VERSION, "execution_id": request["execution_id"], "accepted": True}
+        directory.mkdir(mode=0o700)
+        _atomic(directory / "request.json", payload)
+        _atomic(directory / "status.json", _encode({"phase": "starting", "created_at": time.time()}))
+        try:
+            subprocess.Popen(
+                [sys.executable, "-I", "-m", "agno.sandbox.runtime", "worker", str(directory)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+                close_fds=True,
+                env=_worker_env(),
+            )
+        except Exception as error:
+            _atomic(directory / "result.json", _encode({"type": "execution_error", "error": str(error)}))
+            raise
+    return {"version": _VERSION, "execution_id": request["execution_id"], "accepted": True}

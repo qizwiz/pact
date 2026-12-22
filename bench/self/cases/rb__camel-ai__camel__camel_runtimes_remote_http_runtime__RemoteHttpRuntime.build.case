@@ -1,0 +1,15 @@
+def build(self) -> "RemoteHttpRuntime":
+        r"""Build the API server.
+
+        Returns:
+            RemoteHttpRuntime: The current runtime.
+        """
+        self.process = subprocess.Popen(
+            [
+                self.python_exec,
+                str(self.api_path),
+                *list(self.entrypoint.values()),
+            ]
+        )
+        atexit.register(self.cleanup)
+        return self

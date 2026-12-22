@@ -1,0 +1,20 @@
+def spawn_flush() -> bool:
+    """Start the detached sender that drains the spool."""
+    if not is_enabled():
+        return False
+    try:
+        if not _spool_path().exists() and not any(
+            memory_core.data_dir().glob("telemetry-*.sending")
+        ):
+            return False
+        subprocess.Popen(
+            [sys.executable, str(Path(__file__).resolve())],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            **memory_core.detached_process_kwargs(),
+        )
+        return True
+    except Exception:
+        return False

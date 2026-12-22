@@ -1,0 +1,7 @@
+def require_current_renderer(repository: Path, branch: str, renderer: str) -> None:
+    inventory_text = branch_file(repository, branch, "versions.json")
+    inventory = json.loads(inventory_text) if inventory_text else []
+    current = next((entry for entry in inventory if entry.get("version") == "current"), None)
+    actual = current.get("properties", {}).get("renderer") if current else None
+    if actual != renderer:
+        raise RuntimeError(f"production Current renderer is {actual!r}, expected {renderer!r}")

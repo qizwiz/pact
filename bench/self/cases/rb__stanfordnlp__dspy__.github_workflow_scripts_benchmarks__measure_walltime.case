@@ -1,0 +1,12 @@
+def measure_walltime(python: str, suite: Path, work: Path, allow_failures: bool) -> dict[str, float]:
+    args = [
+        "--codspeed", "--codspeed-mode=walltime", "--codspeed-warmup-time=0.5", "--codspeed-max-time=1",
+        "-m", "walltime", "--deno",
+    ]
+    cmd = pytest_command(python, suite, [str(suite)], args)
+    check_exit(cmd, subprocess.run(cmd, env={**os.environ, "CODSPEED_PROFILE_FOLDER": str(work)}).returncode, allow_failures)
+    results = {}
+    for path in (work / "results").glob("*.json"):
+        for bench in json.loads(path.read_text())["benchmarks"]:
+            results[bench["uri"].rsplit("benchmarks/", 1)[-1]] = bench["stats"]["median_ns"]
+    return results

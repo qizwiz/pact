@@ -15,3 +15,7 @@ The `tool__*` cases are functions copied unchanged from the repositories and com
 - https://github.com/stanfordnlp/dspy at 7137cc4306e2, MIT: 4 function(s)
 - https://github.com/agno-agi/agno at 2b8fadef9a9b, Apache-2.0: 2 function(s)
 - https://github.com/camel-ai/camel at 09d0ffaf6d20, Apache-2.0: 1 function(s)
+- https://github.com/stanfordnlp/dspy at 58e19f92fea5, MIT: 11 function(s)
+- https://github.com/agno-agi/agno at 2b8fadef9a9b, Apache-2.0: 12 function(s)
+- https://github.com/camel-ai/camel at 09d0ffaf6d20, Apache-2.0: 5 function(s)
+- https://github.com/mem0ai/mem0 at 01e71093f862, Apache-2.0: 13 function(s)

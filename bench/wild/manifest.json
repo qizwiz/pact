@@ -798,5 +798,21 @@
   "source": "langchain-ai/langchain@1c0963049474:libs/partners/perplexity/langchain_perplexity/chat_models.py:1500",
   "licence": "MIT",
   "reason": "response.choices[0] read on API result with no length/truth test or IndexError handler"
+ },
+ {
+  "case": "wild__stanfordnlp__dspy__dspy_adapters_types_citation__parse_stream_chunk.case",
+  "label": "SAFE",
+  "family": "wild-dspy",
+  "source": "stanfordnlp/dspy@58e19f92fea5:dspy/adapters/types/citation.py:186",
+  "licence": "MIT",
+  "reason": "choices[0] read only after `chunk.choices` truth test, and a broad except returns None"
+ },
+ {
+  "case": "wild__stanfordnlp__dspy__dspy_streaming_streaming_listener__receive.case",
+  "label": "BUG",
+  "family": "wild-dspy",
+  "source": "stanfordnlp/dspy@58e19f92fea5:dspy/streaming/streaming_listener.py:145",
+  "licence": "MIT",
+  "reason": "line 17 reads chunk.choices[0].finish_reason in the stream_end/allow_reuse/XML branch with no emptiness check or try (lines 42/47 are covered by try/except return)"
  }
 ]

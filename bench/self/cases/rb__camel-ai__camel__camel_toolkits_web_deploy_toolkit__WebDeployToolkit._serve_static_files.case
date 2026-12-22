@@ -1,0 +1,102 @@
+def _serve_static_files(self, directory: str, port: int) -> Dict[str, Any]:
+        r"""Serve static files from a directory using a local HTTP server
+        (as a background process).
+
+        Args:
+            directory (str): Directory to serve files from
+            port (int): Port to serve on (default: 8000)
+
+        Returns:
+            Dict[str, Any]: Server information
+        """
+        import subprocess
+
+        try:
+            if not os.path.exists(directory):
+                return {
+                    'success': False,
+                    'error': f'Directory {directory} does not exist',
+                }
+
+            if not os.path.isdir(directory):
+                return {
+                    'success': False,
+                    'error': f'{directory} is not a directory',
+                }
+
+            # Validate port
+            port = self._validate_port(port)
+
+            # Check if port is already in use
+            if port in self.server_instances:
+                return {
+                    'success': False,
+                    'error': f'Port {port} is already in use by this toolkit',
+                }
+
+            # Check if port is available
+            if not self._is_port_available(port):
+                return {
+                    'success': False,
+                    'error': (
+                        f'Port {port} is already in use by another process'
+                    ),
+                }
+
+            # Start http.server as a background process with security
+            # improvements
+            process = subprocess.Popen(
+                [
+                    "python3",
+                    "-m",
+                    "http.server",
+                    str(port),
+                    "--bind",
+                    "127.0.0.1",
+                ],
+                cwd=directory,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                shell=False,  # Prevent shell injection
+                env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'},
+            )
+
+            # Store both process and metadata for persistence
+            self.server_instances[port] = {
+                'process': process,
+                'pid': process.pid,
+                'start_time': time.time(),
+                'directory': directory,
+            }
+            self._save_server_registry()
+
+            # Wait for server to start with timeout
+            start_time = time.time()
+            while time.time() - start_time < 5:
+                if not self._is_port_available(port):
+                    # Port is now in use, server started
+                    break
+                time.sleep(0.1)
+            else:
+                # Server didn't start in time
+                process.terminate()
+                del self.server_instances[port]
+                return {
+                    'success': False,
+                    'error': f'Server failed to start on port {port}',
+                }
+
+            server_url = f"http://localhost:{port}"
+
+            return {
+                'success': True,
+                'server_url': server_url,
+                'port': port,
+                'directory': directory,
+                'message': f'Static files served from {directory} at '
+                f'{server_url} (background process)',
+            }
+
+        except Exception as e:
+            logger.error(f"Error serving static files: {e}")
+            return {'success': False, 'error': str(e)}

@@ -1,0 +1,67 @@
+def _worker(directory: Path) -> None:
+    request = json.loads((directory / "request.json").read_bytes())
+    root = directory.parent.parent
+    # Read before the turn, so a kill is only reported for the turn it happened in.
+    memory_events = _memory_events()
+    try:
+        _validate(request)
+        with _lock(root / "execution.lock"):
+            _atomic(
+                directory / "status.json",
+                _encode(
+                    {
+                        "phase": "running",
+                        "pid": os.getpid(),
+                        "start": _process_start(os.getpid()),
+                        "memory_events": memory_events,
+                    }
+                ),
+            )
+
+            async def bounded_execute() -> Dict[str, Any]:
+                if not request.get("config", {}).get("_native_hitl", False):
+                    return await asyncio.wait_for(_execute(directory, request), request.get("execution_timeout", 900))
+                from agno.agents._hitl import wait_for_execution
+
+                waits: set = set()
+                task = asyncio.create_task(_execute(directory, request, waits))
+                try:
+                    finished = await wait_for_execution(
+                        task,
+                        request.get("execution_timeout", 900),
+                        request["config"].get("hitl_timeout", 900),
+                        lambda: bool(waits),
+                    )
+                    if not finished:
+                        raise TimeoutError("Runtime active or confirmation-wait budget exceeded")
+                    return task.result()
+                finally:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
+
+            result = asyncio.run(bounded_execute())
+            _report_workspace(result)
+            if (result.get("run") or {}).get("status") == "ERROR":
+                # A harness whose command was killed ends its own run with that error. The run is
+                # already stored as it is, so the reason travels beside it for the host to add.
+                note = _memory_note(memory_events)
+                if note:
+                    result["memory_note"] = note
+            payload = _encode(result)
+            if len(payload) > _MAX_RESULT:
+                raise SandboxError("Runtime execution result exceeds its limit")
+            _atomic(directory / "result.json", payload)
+    except Exception as error:
+        result = {
+            "type": "execution_error",
+            "error": _with_memory_note((str(error) or type(error).__name__)[:2000], memory_events),
+        }
+        from agno.sandbox.repository import RepositoryPreparationError
+
+        if isinstance(error, RepositoryPreparationError):
+            result["reason"] = "repository_preparation_failed"
+        if isinstance(error, NativeStateMissing):
+            # Machine-readable, so a coordinator retries the restore instead of the turn.
+            result["reason"] = "native_state_missing"
+        _atomic(directory / "result.json", _encode(result))

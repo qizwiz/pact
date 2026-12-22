@@ -1,0 +1,76 @@
+async def start_task(task_id: str, request: Request, body: TaskRunCreate):
+        from agno.company.routines import _manager_call
+
+        value = await task(task_id)
+        reason = await _project_run_block(db, value)
+        if reason:
+            raise HTTPException(409, reason)
+        # A retry joins the start while the Task is Ready or its attempt is unfinished; repeating it
+        # after the run has ended would start another attempt, so it is refused.
+        accepted_for = (value["status"] == "ready" or _pending_task_attempt(value) is not None) and (
+            value.get("executor_type"),
+            value.get("executor_id"),
+        ) == (body.executor_type, body.executor_id)
+        message: Optional[str] = None
+        accepted: Optional[Dict[str, Any]] = None
+        if body.executor_type is not None and not accepted_for:
+            # Starting a Backlog Task with an executor accepts it first, with the same check as moving it to Ready.
+            if value["status"] != "backlog":
+                raise HTTPException(409, "Only a Backlog Task takes an executor when its run starts")
+            target = {"executor_type": body.executor_type, "executor_id": body.executor_id}
+            # Check what the start needs before accepting; a later refusal returns the Task to Backlog.
+            component = executor(target)
+            await _require_endpoint_permission(request, endpoint(target), "POST", action="accept")
+            queue = worker(request)
+            executor_database(value, component)
+            # A withdrawn queued ticket stays live until the worker refuses it.
+            previous = None
+            if value.get("job_id"):
+                try:
+                    # A failed lookup must not read as "no ticket" and accept over a live run.
+                    try:
+                        previous = await queue.store.get_job(value["job_id"], strict=True)
+                    except TypeError:
+                        previous = await queue.store.get_job(value["job_id"])
+                except Exception:
+                    raise HTTPException(503, "Could not verify the Task run; retry the request")
+            if previous is not None and previous["status"] not in {"failed", "cancelled", "completed"}:
+                raise HTTPException(409, "The previous Task run is still active")
+            message = await task_message(value)
+            validate_seam_input(component, message)
+            if body.attempt is not None and body.attempt != task_next_attempt(value):
+                raise HTTPException(409, "Start the next Task attempt, or retry the original attempt")
+            try:
+                accepted = await _manager_call(
+                    manager,
+                    "transition_task",
+                    task_id=task_id,
+                    target="ready",
+                    reason="Accepted to start a run",
+                    accepted_by=getattr(request.state, "user_id", None),
+                    executor_type=body.executor_type,
+                    executor_id=body.executor_id,
+                    expected_updated_at=value["updated_at"],
+                )
+            except ValueError as exc:
+                accepted, detail = None, str(exc)
+            else:
+                detail = "Task changed while transitioning"
+            value = await task(task_id)
+            # A concurrent identical direct start may have accepted the Task first; join its run.
+            if accepted is None and (
+                value["status"] == "backlog"
+                or (value.get("executor_type"), value.get("executor_id")) != (body.executor_type, body.executor_id)
+            ):
+                raise HTTPException(409, detail)
+        try:
+            response = await starter.submit(task_id, _StartCaller.from_request(request), body.attempt, value, message)
+        except Exception as exc:
+            if accepted is not None:
+                reason = str(exc.detail) if isinstance(exc, HTTPException) else str(exc)
+                await withdraw(task_id, request, accepted, reason)
+            raise
+        if accepted is not None and response.status_code >= 300:
+            refusal = json.loads(bytes(response.body)).get("detail") if response.body else None
+            await withdraw(task_id, request, accepted, str(refusal or "The run did not start"))
+        return response

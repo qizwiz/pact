@@ -1,0 +1,36 @@
+--- a/failure_mode.py
++++ b/failure_mode.py
+@@ -3241,8 +3241,23 @@
+ 
+ 
+ _PYTEST_FIXTURES = frozenset(
+-    {"tmp_path", "tmpdir", "capsys", "capfd", "monkeypatch", "caplog", "request"}
++    {"tmp_path", "tmpdir", "capsys", "capfd", "monkeypatch", "caplog"}
+ )
++# `request` is also the usual name of a web handler's or a model client's argument,
++# so it marks pytest's fixture only where the function uses what that fixture has.
++_REQUEST_FIXTURE_ATTRS = frozenset(
++    {"param", "node", "config", "getfixturevalue", "addfinalizer", "fixturename"}
++)
++
++
++def _uses_request_fixture(fn) -> bool:
++    return any(
++        isinstance(n, pyast.Attribute)
++        and n.attr in _REQUEST_FIXTURE_ATTRS
++        and isinstance(n.value, pyast.Name)
++        and n.value.id == "request"
++        for n in pyast.walk(fn)
++    )
+ 
+ 
+ def _is_test_helper(fn) -> bool:
+@@ -3253,6 +3268,8 @@
+     a = fn.args
+     names = {x.arg for x in a.posonlyargs + a.args + a.kwonlyargs}
+     if names & _PYTEST_FIXTURES:
++        return True
++    if "request" in names and _uses_request_fixture(fn):
+         return True
+     for n in pyast.walk(fn):
+         if isinstance(n, pyast.Raise) and n.exc is not None:

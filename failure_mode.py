@@ -987,6 +987,56 @@ def _mentions_output(expr, names) -> bool:
     )
 
 
+def _exit_code_read(fn, call, stmt, parents) -> bool:
+    """The call's exit code is read: subprocess.run(...).returncode directly, a
+    result stored on an attribute (self.proc = ...) whose .returncode/.poll()/.wait()
+    the function reads later, or Popen objects built in a comprehension that a later
+    loop waits on with the value used."""
+    up = parents.get(call)
+    if isinstance(up, pyast.Attribute) and up.attr in ("returncode", "poll", "wait"):
+        return True
+    line = call.lineno
+    if (
+        isinstance(stmt, pyast.Assign)
+        and stmt.value is call
+        and len(stmt.targets) == 1
+        and isinstance(stmt.targets[0], pyast.Attribute)
+    ):
+        key = pyast.unparse(stmt.targets[0])
+        for n in pyast.walk(fn):
+            if (
+                getattr(n, "lineno", 0) > line
+                and isinstance(n, pyast.Attribute)
+                and n.attr in ("returncode", "poll", "wait")
+                and pyast.unparse(n.value) == key
+            ):
+                return True
+    comp = up
+    if isinstance(comp, (pyast.ListComp, pyast.GeneratorExp)) and comp.elt is call:
+        owner = parents.get(comp)
+        if isinstance(owner, pyast.Assign) and owner.value is comp:
+            held = {t.id for t in owner.targets if isinstance(t, pyast.Name)}
+            for loop in pyast.walk(fn):
+                if not isinstance(loop, pyast.For) or loop.lineno <= line:
+                    continue
+                if not (_names_in(loop.iter) & held):
+                    continue
+                each = {
+                    t.id for t in pyast.walk(loop.target) if isinstance(t, pyast.Name)
+                }
+                for n in pyast.walk(loop):
+                    if (
+                        isinstance(n, pyast.Call)
+                        and isinstance(n.func, pyast.Attribute)
+                        and n.func.attr in ("wait", "poll")
+                        and isinstance(n.func.value, pyast.Name)
+                        and n.func.value.id in each
+                        and not isinstance(parents.get(n), pyast.Expr)
+                    ):
+                        return True
+    return False
+
+
 def _checks_output_file_after(fn, call, line: int) -> bool:
     """The command is told about a path (directly or through a value built from it)
     and the function tests that path with .exists() afterwards: success is read
@@ -1019,6 +1069,28 @@ def _checks_output_file_after(fn, call, line: int) -> bool:
     return False
 
 
+def _loop_sources(fn) -> dict:
+    """name -> iterables it is bound to by a for loop or comprehension in fn."""
+    out: dict = {}
+    for n in pyast.walk(fn):
+        if isinstance(n, (pyast.For, pyast.AsyncFor, pyast.comprehension)):
+            for t in pyast.walk(n.target):
+                if isinstance(t, pyast.Name):
+                    out.setdefault(t.id, []).append(n.iter)
+    return out
+
+
+def _json_literal_arg(call) -> bool:
+    """A call given a local .json file name literally (not a URL)."""
+    return any(
+        isinstance(a, pyast.Constant)
+        and isinstance(a.value, str)
+        and a.value.endswith((".json", ".jsonl"))
+        and "://" not in a.value
+        for a in call.args
+    )
+
+
 def _json_literal_path(expr, values) -> bool:
     """expr (or what its names were assigned) names a .json/.jsonl file literally."""
     todo, seen = [expr], set()
@@ -1044,13 +1116,24 @@ def _json_source_is_own(arg, fn, line: int) -> bool:
     if fn is None:
         return False
     values = _assigned_values(fn)
+    for k, v in _loop_sources(fn).items():
+        values.setdefault(k, []).extend(v)
     if (
         isinstance(arg, pyast.Call)
         and isinstance(arg.func, pyast.Attribute)
-        and arg.func.attr in ("read_text", "read")
+        and arg.func.attr in ("read_text", "read", "read_bytes")
         and _json_literal_path(arg.func.value, values)
     ):
         return True
+    # text = helper(..., "versions.json"): a helper that reads the named file
+    if isinstance(arg, pyast.Name) and values.get(arg.id):
+        if all(
+            isinstance(v, pyast.Call)
+            and not isinstance(v.func, pyast.Attribute)
+            and _json_literal_arg(v)
+            for v in values[arg.id]
+        ):
+            return True
     if (
         isinstance(arg, pyast.Attribute)
         and arg.attr == "stdout"
@@ -3176,6 +3259,8 @@ def _scan_file_subprocess_exit_code(path: str) -> list[FailureEvidence]:
                     for t in targets
                 ):
                     continue
+            if _exit_code_read(fn, node, stmt, sub_parents):
+                continue
             # result dropped, but success is read from the file the command writes
             if isinstance(stmt, pyast.Expr) and _checks_output_file_after(
                 fn, node, node.lineno
@@ -3241,8 +3326,23 @@ def _scan_file_subprocess_exit_code(path: str) -> list[FailureEvidence]:
 
 
 _PYTEST_FIXTURES = frozenset(
-    {"tmp_path", "tmpdir", "capsys", "capfd", "monkeypatch", "caplog", "request"}
+    {"tmp_path", "tmpdir", "capsys", "capfd", "monkeypatch", "caplog"}
 )
+# `request` is also the usual name of a web handler's or a model client's argument,
+# so it marks pytest's fixture only where the function uses what that fixture has.
+_REQUEST_FIXTURE_ATTRS = frozenset(
+    {"param", "node", "config", "getfixturevalue", "addfinalizer", "fixturename"}
+)
+
+
+def _uses_request_fixture(fn) -> bool:
+    return any(
+        isinstance(n, pyast.Attribute)
+        and n.attr in _REQUEST_FIXTURE_ATTRS
+        and isinstance(n.value, pyast.Name)
+        and n.value.id == "request"
+        for n in pyast.walk(fn)
+    )
 
 
 def _is_test_helper(fn) -> bool:
@@ -3253,6 +3353,8 @@ def _is_test_helper(fn) -> bool:
     a = fn.args
     names = {x.arg for x in a.posonlyargs + a.args + a.kwonlyargs}
     if names & _PYTEST_FIXTURES:
+        return True
+    if "request" in names and _uses_request_fixture(fn):
         return True
     for n in pyast.walk(fn):
         if isinstance(n, pyast.Raise) and n.exc is not None:
@@ -3500,7 +3602,7 @@ def _scan_file_json_loads_unguarded(path: str) -> list[FailureEvidence]:
             source = fh.read()
     except OSError:
         return []
-    if "json.loads" not in source:
+    if "loads" not in source:
         return []
     try:
         tree = pyast.parse(source, filename=path)
@@ -3512,16 +3614,26 @@ def _scan_file_json_loads_unguarded(path: str) -> list[FailureEvidence]:
         for child in pyast.iter_child_nodes(node):
             parent_map[child] = node
 
+    modules, loads_names = {"json"}, set()
+    for n in pyast.walk(tree):
+        if isinstance(n, pyast.Import):
+            modules |= {a.asname for a in n.names if a.name == "json" and a.asname}
+        elif isinstance(n, pyast.ImportFrom) and n.module == "json":
+            loads_names |= {a.asname or a.name for a in n.names if a.name == "loads"}
+
     results: list[FailureEvidence] = []
     for node in pyast.walk(tree):
         if not isinstance(node, pyast.Call):
             continue
         func = node.func
         if not (
-            isinstance(func, pyast.Attribute)
-            and func.attr == "loads"
-            and isinstance(func.value, pyast.Name)
-            and func.value.id == "json"
+            (
+                isinstance(func, pyast.Attribute)
+                and func.attr == "loads"
+                and isinstance(func.value, pyast.Name)
+                and func.value.id in modules
+            )
+            or (isinstance(func, pyast.Name) and func.id in loads_names)
         ):
             continue
         if _is_in_json_guarded_try(node, parent_map):

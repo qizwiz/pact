@@ -1,0 +1,28 @@
+def measure_instructions(python: str, suite: Path, work: Path, allow_failures: bool, shards: int) -> dict[str, int]:
+    # pytest-codspeed switches Valgrind's counting on only inside each benchmark and writes one
+    # callgrind dump per benchmark, labeled with the test's URI.
+    select = ["--extra", "-m", "not walltime"]
+    # A benchmark's count depends slightly on what ran before it in the same process, so the shards are
+    # fixed: every Nth collected benchmark, never a dynamic split such as pytest-xdist's.
+    collected = subprocess.run(
+        pytest_command(python, suite, [str(suite)], ["--collect-only", *select]), capture_output=True, text=True
+    )
+    ids = [str(suite.parents[1] / line) for line in collected.stdout.splitlines() if "::" in line]
+    if not ids:
+        sys.exit(f"No benchmarks collected:\n{collected.stdout}{collected.stderr}")
+    env = {**os.environ, "CODSPEED_ENV": "1", "PYTHONHASHSEED": "0"}
+    valgrind = ("valgrind", "--tool=callgrind", "--instr-atstart=no", f"--callgrind-out-file={work}/callgrind.%p")
+    commands = [pytest_command(python, suite, ids[i::shards], ["--codspeed", *select], valgrind) for i in range(shards)]
+    processes = [subprocess.Popen(cmd, env=env) for cmd in commands]
+    for cmd, process in zip(commands, processes, strict=True):
+        check_exit(cmd, process.wait(), allow_failures)
+    results = {}
+    for dump in work.glob("callgrind.*.*"):
+        text = dump.read_text(errors="replace")
+        label = re.search(r"^desc: Trigger: Client Request: (\S+::\S+)$", text, re.MULTILINE)
+        totals = re.search(r"^totals: (\d+)", text, re.MULTILINE)
+        if label and totals:
+            results[label.group(1).rsplit("benchmarks/", 1)[-1]] = int(totals.group(1))
+    if not results:
+        sys.exit("Valgrind recorded no benchmarks.")
+    return results

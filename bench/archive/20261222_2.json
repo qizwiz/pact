@@ -1,0 +1,63 @@
+[
+ {
+  "cand": "cand_0",
+  "grown": 162,
+  "wild": 102,
+  "self": 208,
+  "held": 24,
+  "changed": [
+   "failure_mode.py:_is_test_helper",
+   "failure_mode.py:_uses_request_fixture"
+  ],
+  "novelty": [
+   "NOVEL",
+   "NOVEL"
+  ],
+  "new_shape": true,
+  "diff": "bench/archive/20261222_2/cand_0.diff"
+ },
+ {
+  "cand": "cand_1",
+  "grown": 162,
+  "wild": 102,
+  "self": 216,
+  "held": 24,
+  "changed": [
+   "failure_mode.py:_is_test_helper",
+   "failure_mode.py:_json_literal_arg",
+   "failure_mode.py:_json_source_is_own",
+   "failure_mode.py:_loop_sources",
+   "failure_mode.py:_scan_file_json_loads_unguarded",
+   "failure_mode.py:_uses_request_fixture"
+  ],
+  "novelty": [
+   "NOVEL",
+   "NOVEL"
+  ],
+  "new_shape": true,
+  "diff": "bench/archive/20261222_2/cand_1.diff"
+ },
+ {
+  "cand": "cand_2",
+  "grown": 162,
+  "wild": 102,
+  "self": 218,
+  "held": 24,
+  "changed": [
+   "failure_mode.py:_exit_code_read",
+   "failure_mode.py:_is_test_helper",
+   "failure_mode.py:_json_literal_arg",
+   "failure_mode.py:_json_source_is_own",
+   "failure_mode.py:_loop_sources",
+   "failure_mode.py:_scan_file_json_loads_unguarded",
+   "failure_mode.py:_scan_file_subprocess_exit_code",
+   "failure_mode.py:_uses_request_fixture"
+  ],
+  "novelty": [
+   "NOVEL",
+   "NOVEL"
+  ],
+  "new_shape": true,
+  "diff": "bench/archive/20261222_2/cand_2.diff"
+ }
+]

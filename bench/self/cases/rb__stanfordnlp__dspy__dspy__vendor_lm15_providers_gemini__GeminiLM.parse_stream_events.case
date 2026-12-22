@@ -1,0 +1,97 @@
+def parse_stream_events(self, request: Request, raw_event: SSEEvent) -> Iterator[StreamEvent]:
+        """Map ONE chunk on its own, its parts numbered from 0. A whole
+        stream is read with :meth:`stream_reader`, which gives each part its
+        slot across chunks."""
+        request = self._wire_request(request)
+        if not raw_event.data:
+            return
+        payload = json.loads(raw_event.data)
+        if not isinstance(payload, dict):
+            return
+        if "error" in payload:
+            err = payload["error"]
+            provider_code = str(err.get("status") or err.get("code") or "provider") if isinstance(err, dict) else "provider"
+            message = str(err.get("message") or "") if isinstance(err, dict) else ""
+            yield StreamErrorEvent(error=self._error_detail(provider_code, message))
+            return
+
+        inband = self._inband_error(payload)
+        if inband is not None:
+            yield StreamErrorEvent(error=ErrorDetail(code=canonical_error_code(inband), provider_code="inband_finish_reason", message=str(inband)))
+            return
+
+        candidates = payload.get("candidates") or []
+        candidate = candidates[0] if candidates and isinstance(candidates[0], dict) else None
+        yielded_delta = False
+        saw_tool = False
+        finish = None
+        if candidate is not None:
+            content = candidate.get("content", {}) if isinstance(candidate.get("content"), dict) else {}
+            # Chunk-level decoding telemetry rides the chunk's first text
+            # delta (doc-based; no model currently serves logprobs live).
+            chunk_logprobs = _gemini_token_logprobs(candidate.get("logprobsResult"))
+            for idx, part in enumerate(content.get("parts", []) or []):
+                if not isinstance(part, dict):
+                    continue
+                if part.get("thought") and "text" in part:
+                    yielded_delta = True
+                    yield StreamDeltaEvent(delta=ThinkingDelta(text=str(part.get("text") or ""), part_index=idx))
+                    if part.get("thoughtSignature") is not None:
+                        yield StreamDeltaEvent(
+                            delta=ContinuationDelta(
+                                provider="gemini",
+                                kind="thought_signature",
+                                data={"value": str(part.get("thoughtSignature"))},
+                                part_index=idx,
+                            )
+                        )
+                elif "text" in part:
+                    yielded_delta = True
+                    yield StreamDeltaEvent(delta=TextDelta(text=str(part.get("text") or ""), part_index=idx, logprobs=chunk_logprobs))
+                    chunk_logprobs = ()
+                    if part.get("thoughtSignature") is not None:
+                        # Same replay state on an answer-text part (3.x).
+                        yield StreamDeltaEvent(
+                            delta=ContinuationDelta(
+                                provider="gemini",
+                                kind="thought_signature",
+                                data={"value": str(part.get("thoughtSignature"))},
+                                part_index=idx,
+                            )
+                        )
+                elif "functionCall" in part and isinstance(part["functionCall"], dict):
+                    fc = part["functionCall"]
+                    saw_tool = True
+                    yielded_delta = True
+                    yield StreamDeltaEvent(delta=ToolCallDelta(
+                        input=json.dumps(fc.get("args", {}), separators=(",", ":")),
+                        part_index=idx,
+                        id=str(fc.get("id") or "") or None,
+                        name=str(fc.get("name") or "") or None,
+                    ))
+                    thought_signature = part.get("thoughtSignature") or fc.get("thoughtSignature")
+                    if thought_signature is not None:
+                        yield StreamDeltaEvent(
+                            delta=ContinuationDelta(
+                                provider="gemini",
+                                kind="thought_signature",
+                                data={"value": str(thought_signature)},
+                                part_index=idx,
+                            )
+                        )
+                elif "inlineData" in part and isinstance(part["inlineData"], dict):
+                    inline = part["inlineData"]
+                    mime = str(inline.get("mimeType") or "application/octet-stream")
+                    data = str(inline.get("data") or "")
+                    if mime.startswith("audio/"):
+                        yielded_delta = True
+                        yield StreamDeltaEvent(delta=AudioDelta(data=data, part_index=idx, media_type=mime))
+                    elif mime.startswith("image/"):
+                        yielded_delta = True
+                        yield StreamDeltaEvent(delta=ImageDelta(data=data, part_index=idx, media_type=mime))
+            finish = candidate.get("finishReason")
+
+        if finish:
+            yield StreamEndEvent(finish_reason=_finish_reason(finish, has_tool_call=saw_tool), usage=self._usage_from_payload(payload), provider_data=payload)
+        elif not yielded_delta and "usageMetadata" in payload:
+            yield StreamEndEvent(finish_reason="stop", usage=self._usage_from_payload(payload), provider_data=payload)

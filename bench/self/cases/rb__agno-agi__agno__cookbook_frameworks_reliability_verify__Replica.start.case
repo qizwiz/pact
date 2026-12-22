@@ -1,0 +1,51 @@
+def start(self):
+        env = dict(os.environ)
+        if env.get("HARNESS_AUTH_MODE", "inherit") == "oauth":
+            env.pop("ANTHROPIC_API_KEY", None)
+        auth = (
+            Path(env.get("HARNESS_AUTH_ROOT", str(STATE / "auth")))
+            / self.suite.provider
+            / self.name
+        )
+        env.update(
+            HARNESS_PROVIDER=self.suite.provider,
+            HARNESS_REPLICA=self.name,
+            HARNESS_WORKSPACE=str(self.suite.directory / self.name / "workspace"),
+            HARNESS_DATABASE_URL=DATABASE_URL,
+            HARNESS_SCHEMA=self.suite.schema,
+            HARNESS_REDIS_URL=REDIS_URL
+            + "/"
+            + ("1" if self.suite.provider == "claude" else "2"),
+            HARNESS_LEDGER=str(STATE / "ledger.sqlite"),
+            HARNESS_MAX_ATTEMPTS=str(self.suite.attempts),
+            HARNESS_CONCURRENCY=str(self.suite.concurrency),
+            HARNESS_DEADLINE_UTC=self.suite.deadline,
+            PORT=str(self.port),
+        )
+        env[
+            "CLAUDE_CONFIG_DIR" if self.suite.provider == "claude" else "CODEX_HOME"
+        ] = str(auth)
+        self.log = (self.suite.directory / f"replica-{self.name}.log").open("a")
+        self.process = subprocess.Popen(
+            [sys.executable, "-u", str(HERE / "serve.py")],
+            cwd=ROOT,
+            env=env,
+            stdout=self.log,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        until = time.monotonic() + 40
+        while time.monotonic() < until:
+            if self.process.poll() is not None:
+                raise RuntimeError(
+                    f"Replica {self.name} exited; inspect {self.log.name}"
+                )
+            try:
+                if httpx.get(
+                    self.base + "/health", timeout=1, trust_env=False
+                ).is_success:
+                    return
+            except httpx.HTTPError:
+                pass
+            time.sleep(0.2)
+        raise TimeoutError(f"Replica {self.name} did not become healthy")

@@ -1,0 +1,119 @@
+def _parse_single_stream_event(self, request: Request, raw_event: SSEEvent, *, payload: JsonObject | None = None) -> StreamEvent | None:
+        if not raw_event.data:
+            return None
+        if raw_event.data == "[DONE]":
+            # A bare terminator: it carries no finish reason and no usage.
+            # response.completed already said how the turn ended; claiming
+            # "stop" here would overwrite "tool_call" in the coalesced end.
+            return StreamEndEvent()
+        if payload is None:
+            payload = json.loads(raw_event.data)
+        et = str(payload.get("type") or "")
+
+        if et == "response.created":
+            response = payload.get("response", {}) if isinstance(payload.get("response"), dict) else {}
+            return StreamStartEvent(
+                id=str(response.get("id")) if response.get("id") else None,
+                model=str(response.get("model") or request.model),
+            )
+
+        if et in {"response.output_text.delta", "response.refusal.delta"}:
+            return StreamDeltaEvent(
+                delta=TextDelta(
+                    text=str(payload.get("delta") or ""),
+                    part_index=int(payload.get("output_index", 0) or 0),
+                    # Verified live 2026-09-01: each output_text.delta event
+                    # carries the logprobs for exactly its own tokens.
+                    logprobs=openai_token_logprobs(payload.get("logprobs")),
+                )
+            )
+
+        if et in {"response.reasoning_summary_text.delta", "response.reasoning_text.delta"}:
+            return StreamDeltaEvent(
+                delta=ThinkingDelta(
+                    text=str(payload.get("delta") or ""),
+                    part_index=int(payload.get("output_index", 0) or 0),
+                )
+            )
+
+        if et == "response.output_text.annotation.added":
+            annotation = payload.get("annotation")
+            if isinstance(annotation, dict):
+                delta = _citation_delta_from_openai_annotation(
+                    annotation,
+                    part_index=int(payload.get("output_index", 0) or 0),
+                )
+                if delta is not None:
+                    return StreamDeltaEvent(delta=delta)
+            return None
+
+        if et == "response.output_audio.delta":
+            return StreamDeltaEvent(
+                delta=AudioDelta(
+                    data=str(payload.get("delta") or ""),
+                    part_index=int(payload.get("output_index", 0) or 0),
+                    media_type="audio/wav",
+                )
+            )
+
+        if et in {"response.output_image.delta", "response.image.delta"}:
+            return StreamDeltaEvent(
+                delta=ImageDelta(
+                    data=str(payload.get("delta") or ""),
+                    part_index=int(payload.get("output_index", 0) or 0),
+                    media_type="image/png",
+                )
+            )
+
+        if et == "response.output_item.added":
+            item = payload.get("item", {}) if isinstance(payload.get("item"), dict) else {}
+            if item.get("type") == "function_call":
+                return StreamDeltaEvent(
+                    delta=ToolCallDelta(
+                        input=str(item.get("arguments") or ""),
+                        part_index=int(payload.get("output_index", 0) or 0),
+                        id=str(item.get("call_id") or item.get("id") or "") or None,
+                        name=str(item.get("name") or "") or None,
+                    )
+                )
+            return None
+
+        if et == "response.function_call_arguments.delta":
+            return StreamDeltaEvent(
+                delta=ToolCallDelta(
+                    input=str(payload.get("delta") or ""),
+                    part_index=int(payload.get("output_index", 0) or 0),
+                    id=str(payload.get("call_id") or payload.get("id") or "") or None,
+                    name=str(payload.get("name") or "") or None,
+                )
+            )
+
+        if et in ("response.completed", "response.incomplete"):
+            # A turn cut short (the output limit, a content filter) ends with
+            # response.incomplete, not response.completed (live 2026-11-05,
+            # cases/meta/streaming_incomplete.json); its finish reason reads
+            # from status and incomplete_details as on the complete path
+            # (INV-051). Before 2026-11-05 it was ignored and the stream had
+            # no end event (MAP-3: StreamAssemblyError).
+            raw_response = payload.get("response")
+            final: dict[str, Any] = raw_response if isinstance(raw_response, dict) else {}
+            usage = usage_from_responses(final.get("usage"))
+            output = final.get("output")
+            has_tool = isinstance(output, list) and any(isinstance(item, dict) and item.get("type") == "function_call" for item in output)
+            return StreamEndEvent(
+                finish_reason=_finish_from_status(final, has_tool_call=has_tool),
+                usage=usage,
+                provider_data=final,
+            )
+
+        if et in {"response.error", "error"}:
+            err = payload.get("error")
+            if isinstance(err, dict):
+                provider_code = str(err.get("code") or err.get("type") or payload.get("code") or "provider")
+                message = str(err.get("message") or payload.get("message") or "")
+            else:
+                provider_code = str(payload.get("code") or payload.get("error_type") or "provider")
+                message = str(payload.get("message") or "")
+            return StreamErrorEvent(error=self._error_detail(provider_code, message))
+
+        return None

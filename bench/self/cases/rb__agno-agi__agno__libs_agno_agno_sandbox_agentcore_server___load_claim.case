@@ -1,0 +1,5 @@
+def _load_claim() -> Optional[Dict[str, Any]]:
+    try:
+        return json.loads(_CLAIM.read_text())
+    except FileNotFoundError:
+        return None

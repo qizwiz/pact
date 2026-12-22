@@ -1,0 +1,14 @@
+def monotonic_aliases(repository: Path, branch: str, identifier: str, aliases: list[str]) -> list[str]:
+    """Do not let a delayed older patch move a minor alias backward."""
+    inventory_text = branch_file(repository, branch, "versions.json")
+    if not inventory_text:
+        return aliases
+    requested = version_tuple(identifier)
+    inventory = json.loads(inventory_text)
+    holders = {
+        alias: version_tuple(entry["version"])
+        for entry in inventory
+        if STABLE_VERSION.fullmatch(entry["version"])
+        for alias in entry.get("aliases", [])
+    }
+    return [alias for alias in aliases if alias not in holders or holders[alias] <= requested]
