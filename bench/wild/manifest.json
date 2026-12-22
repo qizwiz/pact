@@ -774,5 +774,29 @@
   "source": "microsoft/promptflow@33a68c9d3cf3:src/promptflow-tracing/promptflow/tracing/_trace.py:389",
   "licence": "MIT",
   "reason": "output.choices[0] read after isinstance checks only, no emptiness check"
+ },
+ {
+  "case": "wild__langchain-ai__langchain__libs_partners_openai_langchain_openai_chat_models_base___create_chat_result.case",
+  "label": "SAFE",
+  "family": "wild-langchain",
+  "source": "langchain-ai/langchain@1c0963049474:libs/partners/openai/langchain_openai/chat_models/base.py:2202",
+  "licence": "MIT",
+  "reason": "response.choices[0] read only inside 'if isinstance(...) and getattr(response, \"choices\", None)' truth test"
+ },
+ {
+  "case": "wild__langchain-ai__langchain__libs_partners_perplexity_langchain_perplexity_chat_models___generate.case",
+  "label": "BUG",
+  "family": "wild-langchain",
+  "source": "langchain-ai/langchain@1c0963049474:libs/partners/perplexity/langchain_perplexity/chat_models.py:1433",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no length/truth test or IndexError handler"
+ },
+ {
+  "case": "wild__langchain-ai__langchain__libs_partners_perplexity_langchain_perplexity_chat_models___agenerate.case",
+  "label": "BUG",
+  "family": "wild-langchain",
+  "source": "langchain-ai/langchain@1c0963049474:libs/partners/perplexity/langchain_perplexity/chat_models.py:1500",
+  "licence": "MIT",
+  "reason": "response.choices[0] read on API result with no length/truth test or IndexError handler"
  }
 ]

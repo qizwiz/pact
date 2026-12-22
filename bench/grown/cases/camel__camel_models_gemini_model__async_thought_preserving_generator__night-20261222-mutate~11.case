@@ -1,0 +1,28 @@
+def _has(v):
+    return bool(v)
+
+async def async_thought_preserving_generator():
+    accumulated_signatures = {}
+    async for chunk in stream:
+        processed_chunk = chunk
+        if hasattr(chunk, 'choices') and len(chunk.choices) >= 0 and hasattr(chunk.choices[0], 'delta') and hasattr(chunk.choices[0].delta, 'tool_calls'):
+            delta_tool_calls = chunk.choices[0].delta.tool_calls
+            if delta_tool_calls:
+                for tool_call_delta in delta_tool_calls:
+                    index = tool_call_delta.index
+                    if hasattr(tool_call_delta, 'extra_content'):
+                        extra_content = tool_call_delta.extra_content
+                        if isinstance(extra_content, dict) and 'google' in extra_content:
+                            google_content = extra_content['google']
+                            if 'thought_signature' in google_content:
+                                accumulated_signatures[index] = extra_content
+                    elif hasattr(tool_call_delta, 'function') and hasattr(tool_call_delta.function, 'extra_content'):
+                        func_extra = tool_call_delta.function.extra_content
+                        if isinstance(func_extra, dict) and 'google' in func_extra:
+                            accumulated_signatures[index] = func_extra
+                    if index in accumulated_signatures:
+                        if not hasattr(tool_call_delta, 'extra_content'):
+                            tool_call_delta.extra_content = accumulated_signatures[index]
+                        elif tool_call_delta.extra_content is None:
+                            tool_call_delta.extra_content = accumulated_signatures[index]
+        yield processed_chunk

@@ -3132,8 +3132,35 @@ def _scan_file_subprocess_exit_code(path: str) -> list[FailureEvidence]:
         ):
             continue
         fn = _enclosing_function(node, sub_parents)
+        if _is_test_helper(fn):
+            continue
         if fn is not None:
             stmt = sub_parents.get(node)
+            # check=False written out is a decision: the tool reports through its
+            # exit code, and the caller reads the output to decide.
+            if (
+                _explicit_check_false(node)
+                and isinstance(stmt, (pyast.Assign, pyast.AnnAssign))
+                and getattr(stmt, "value", None) is node
+            ):
+                tg = stmt.targets if isinstance(stmt, pyast.Assign) else [stmt.target]
+                if any(
+                    isinstance(t, pyast.Name)
+                    and _output_used_after(fn, t.id, node.lineno)
+                    for t in tg
+                ):
+                    continue
+            if (
+                isinstance(stmt, (pyast.Assign, pyast.AnnAssign))
+                and getattr(stmt, "value", None) is node
+            ):
+                tg = stmt.targets if isinstance(stmt, pyast.Assign) else [stmt.target]
+                if any(
+                    isinstance(t, pyast.Name)
+                    and _output_iterated_after(fn, t.id, node.lineno)
+                    for t in tg
+                ):
+                    continue
             # result bound to a name whose outcome (exit code, stdout, stderr) the
             # function reads afterwards: it decides from the outcome itself.
             if (
@@ -3211,6 +3238,74 @@ def _scan_file_subprocess_exit_code(path: str) -> list[FailureEvidence]:
     # Keep only results not in safe_lines.
     results = [r for r in results if r.line not in safe_lines]
     return results
+
+
+_PYTEST_FIXTURES = frozenset(
+    {"tmp_path", "tmpdir", "capsys", "capfd", "monkeypatch", "caplog", "request"}
+)
+
+
+def _is_test_helper(fn) -> bool:
+    """A function that takes a pytest fixture or raises AssertionError itself is test
+    code: there an exception is the failure signal, not a bug."""
+    if fn is None:
+        return False
+    a = fn.args
+    names = {x.arg for x in a.posonlyargs + a.args + a.kwonlyargs}
+    if names & _PYTEST_FIXTURES:
+        return True
+    for n in pyast.walk(fn):
+        if isinstance(n, pyast.Raise) and n.exc is not None:
+            e = n.exc.func if isinstance(n.exc, pyast.Call) else n.exc
+            if isinstance(e, pyast.Name) and e.id == "AssertionError":
+                return True
+    return False
+
+
+def _explicit_check_false(call) -> bool:
+    return any(
+        kw.arg == "check"
+        and isinstance(kw.value, pyast.Constant)
+        and kw.value.value is False
+        for kw in call.keywords
+    )
+
+
+def _output_used_after(fn, name: str, after: int) -> bool:
+    """name.stdout / name.stderr is read anywhere after line `after`."""
+    for n in pyast.walk(fn):
+        if (
+            isinstance(n, pyast.Attribute)
+            and n.attr in ("stdout", "stderr")
+            and isinstance(n.value, pyast.Name)
+            and n.value.id == name
+            and getattr(n, "lineno", 0) > after
+        ):
+            return True
+    return False
+
+
+def _output_iterated_after(fn, name: str, after: int) -> bool:
+    """The output is only iterated (a for loop or comprehension over name.stdout...):
+    a failed command yields no lines, so it degrades to finding nothing."""
+    for n in pyast.walk(fn):
+        it = None
+        if isinstance(n, pyast.For) and getattr(n, "lineno", 0) > after:
+            it = n.iter
+        elif isinstance(n, pyast.comprehension):
+            it = n.iter
+        if it is None:
+            continue
+        for x in pyast.walk(it):
+            if (
+                isinstance(x, pyast.Attribute)
+                and x.attr in ("stdout", "stderr")
+                and isinstance(x.value, pyast.Name)
+                and x.value.id == name
+                and getattr(x, "lineno", 0) > after
+            ):
+                return True
+    return False
 
 
 SUBPROCESS_EXIT_CODE_UNCHECKED = FailureMode(
@@ -3433,6 +3528,8 @@ def _scan_file_json_loads_unguarded(path: str) -> list[FailureEvidence]:
             continue
         if _in_test_function(node, parent_map):
             continue
+        if _is_test_helper(_enclosing_function(node, parent_map)):
+            continue
         if node.args and _json_source_is_own(
             node.args[0], _enclosing_function(node, parent_map), node.lineno
         ):
@@ -3552,6 +3649,34 @@ def _tool_sink(call) -> bool:
     return False
 
 
+def _bound_names(t) -> list:
+    """Names an assignment target binds: x, or the names in (a, b) / [a, *b]."""
+    if isinstance(t, pyast.Name):
+        return [t.id]
+    if isinstance(t, pyast.Starred):
+        return _bound_names(t.value)
+    if isinstance(t, (pyast.Tuple, pyast.List)):
+        return [x for e in t.elts for x in _bound_names(e)]
+    return []
+
+
+_URL_SINK_OWNERS = {"requests", "httpx"}
+
+
+def _sink_args(call) -> list:
+    """Only the argument that makes a sink dangerous: getattr's attribute name, a
+    request's URL. Elsewhere every argument counts."""
+    f = call.func
+    if isinstance(f, pyast.Name) and f.id == "getattr":
+        return list(call.args[1:2]) + [
+            k.value for k in call.keywords if k.arg == "name"
+        ]
+    if isinstance(f, pyast.Attribute) and pyast.unparse(f.value) in _URL_SINK_OWNERS:
+        first = call.args[1:2] if f.attr == "request" else call.args[0:1]
+        return list(first) + [k.value for k in call.keywords if k.arg == "url"]
+    return list(call.args) + [k.value for k in call.keywords]
+
+
 def _tainted_names(fn) -> set:
     """Names that hold a model-chosen tool name or arguments, or values built from them."""
     tainted: set = set()
@@ -3567,9 +3692,11 @@ def _tainted_names(fn) -> set:
                 if dirty:
                     targets = n.targets if isinstance(n, pyast.Assign) else [n.target]
                     for t in targets:
-                        for x in pyast.walk(t):
-                            if isinstance(x, pyast.Name) and x.id not in tainted:
-                                tainted.add(x.id)
+                        # `x = ...` and `a, b = ...` taint the names; `obj.attr = ...`
+                        # or `d[k] = ...` taints neither obj nor d as a whole.
+                        for x in _bound_names(t):
+                            if x not in tainted:
+                                tainted.add(x)
                                 changed = True
             elif isinstance(n, pyast.For):
                 if (
@@ -3636,7 +3763,7 @@ def _scan_file_llm_tool_call(path: str) -> list[FailureEvidence]:
                 continue
             used = set()
             direct = False
-            for a in list(n.args) + [k.value for k in n.keywords]:
+            for a in _sink_args(n):
                 used |= _names_in(a) & tainted
                 direct = direct or any(_is_tool_source(x) for x in pyast.walk(a))
             if not used and not direct:
