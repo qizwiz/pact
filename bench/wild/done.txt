@@ -8,3 +8,4 @@ microsoft/promptflow
 openai/swarm
 run-llama/llama_index
 stanfordnlp/dspy
+zou-group/textgrad

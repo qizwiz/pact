@@ -886,5 +886,37 @@
   "source": "lm-sys/FastChat@587d5cfa1609:fastchat/serve/monitor/criteria_labeling.py:70",
   "licence": "Apache-2.0",
   "reason": "completion.choices[0] in try, but excepts cover only openai errors and KeyError, so IndexError propagates"
+ },
+ {
+  "case": "wild__zou-group__textgrad__textgrad_engine_openai___generate_from_single_prompt.case",
+  "label": "BUG",
+  "family": "wild-textgrad",
+  "source": "zou-group/textgrad@75e912e21086:textgrad/engine/openai.py:69",
+  "licence": "MIT",
+  "reason": "API result response.choices[0] read unguarded; cache early-return only skips the call, no empty check"
+ },
+ {
+  "case": "wild__zou-group__textgrad__textgrad_engine_openai___generate_from_multiple_input.case",
+  "label": "BUG",
+  "family": "wild-textgrad",
+  "source": "zou-group/textgrad@75e912e21086:textgrad/engine/openai.py:126",
+  "licence": "MIT",
+  "reason": "API result response.choices[0] read unguarded; cache early-return only skips the call, no empty check"
+ },
+ {
+  "case": "wild__zou-group__textgrad__textgrad_engine_together__generate.case",
+  "label": "BUG",
+  "family": "wild-textgrad",
+  "source": "zou-group/textgrad@75e912e21086:textgrad/engine/together.py:40",
+  "licence": "MIT",
+  "reason": "API result response.choices[0] read unguarded; cache early-return only skips the call, no empty check"
+ },
+ {
+  "case": "wild__zou-group__textgrad__textgrad_engine_experimental_openai__openai_call.case",
+  "label": "BUG",
+  "family": "wild-textgrad",
+  "source": "zou-group/textgrad@75e912e21086:textgrad/engine_experimental/openai.py:46",
+  "licence": "MIT",
+  "reason": "API result response.choices[0] read with no length/truth test, try/except, or early return"
  }
 ]

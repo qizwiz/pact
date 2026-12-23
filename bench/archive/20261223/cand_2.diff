@@ -1,0 +1,15 @@
+--- a/failure_mode.py
++++ b/failure_mode.py
+@@ -1282,7 +1282,11 @@
+             # Short try blocks (≤3 stmts) that only contain pure introspection
+             # expressions (issubclass, isinstance, getattr, hasattr, inspect.*)
+             # use exceptions as flow control — not as error suppression.
+-            if isinstance(try_node, _ast.Try):
++            # A probe answers a question; a `continue` that skips the rest of a loop
++            # drops an item, so only a `pass` handler counts as a probe.
++            if isinstance(try_node, _ast.Try) and not isinstance(
++                body[0], _ast.Continue
++            ):
+                 try_body = try_node.body
+                 if len(try_body) <= 3 and all(_is_probe_stmt(s) for s in try_body):
+                     continue

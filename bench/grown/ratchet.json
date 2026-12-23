@@ -1,5 +1,5 @@
 {
- "night": "20261222",
+ "night": "20261223",
  "right": [
   "agno__models_groq_groq___parse_provider_response_delta__grown-getattr-mutate.case",
   "agno__models_groq_groq___parse_provider_response_delta__grown-getattr.case",
@@ -13,6 +13,8 @@
   "agno__models_groq_groq___parse_provider_response_delta__night-20261222-safe~24.case",
   "agno__models_groq_groq___parse_provider_response_delta__night-20261222-safe~38.case",
   "agno__models_groq_groq___parse_provider_response_delta__night-20261222-safe~46.case",
+  "agno__models_groq_groq___parse_provider_response_delta__night-20261223-safe~4.case",
+  "agno__models_groq_groq___parse_provider_response_delta__night-20261223-safe~8.case",
   "agno__models_huggingface_huggingface___parse_provider_response_delta__grown-getattr-mutate.case",
   "agno__models_huggingface_huggingface___parse_provider_response_delta__grown-getattr.case",
   "agno__models_huggingface_huggingface___parse_provider_response_delta__grown-helper-mutate.case",
@@ -26,6 +28,8 @@
   "agno__models_huggingface_huggingface___parse_provider_response_delta__night-20261222-mutate~39.case",
   "agno__models_huggingface_huggingface___parse_provider_response_delta__night-20261222-mutate~9.case",
   "agno__models_huggingface_huggingface___parse_provider_response_delta__night-20261222-safe~0.case",
+  "agno__models_huggingface_huggingface___parse_provider_response_delta__night-20261223-mutate~1.case",
+  "agno__models_huggingface_huggingface___parse_provider_response_delta__night-20261223-mutate~3.case",
   "agno__models_litellm_chat___parse_provider_response_delta__grown-getattr-mutate.case",
   "agno__models_litellm_chat___parse_provider_response_delta__grown-getattr.case",
   "agno__models_litellm_chat___parse_provider_response_delta__grown-helper-mutate.case",
@@ -41,6 +45,7 @@
   "agno__models_litellm_chat___parse_provider_response_delta__night-20261221-safe~8.case",
   "agno__models_litellm_chat___parse_provider_response_delta__night-20261222-mutate~5.case",
   "agno__models_litellm_chat___parse_provider_response_delta__night-20261222-safe~34.case",
+  "agno__models_litellm_chat___parse_provider_response_delta__night-20261223-mutate~9.case",
   "agno__models_mistral_mistral___parse_provider_response__grown-getattr-mutate.case",
   "agno__models_mistral_mistral___parse_provider_response__grown-getattr.case",
   "agno__models_mistral_mistral___parse_provider_response__grown-helper-mutate.case",
@@ -56,6 +61,8 @@
   "agno__models_mistral_mistral___parse_provider_response__night-20261222-mutate~43.case",
   "agno__models_mistral_mistral___parse_provider_response__night-20261222-safe~2.case",
   "agno__models_mistral_mistral___parse_provider_response__night-20261222-safe~8.case",
+  "agno__models_mistral_mistral___parse_provider_response__night-20261223-mutate~7.case",
+  "agno__models_mistral_mistral___parse_provider_response__night-20261223-safe~6.case",
   "agno__models_openai_chat___should_collect_metrics__grown-getattr-mutate.case",
   "agno__models_openai_chat___should_collect_metrics__grown-getattr.case",
   "agno__models_openai_chat___should_collect_metrics__grown-helper-mutate.case",
@@ -66,6 +73,9 @@
   "agno__models_openai_chat___should_collect_metrics__night-20261221-safe~20.case",
   "agno__models_openai_chat___should_collect_metrics__night-20261222-mutate~45.case",
   "agno__models_openai_chat___should_collect_metrics__night-20261222-safe~36.case",
+  "agno__models_openai_chat___should_collect_metrics__night-20261223-safe~0.case",
+  "agno__models_openai_chat___should_collect_metrics__night-20261223-safe~10.case",
+  "agno__models_openai_chat___should_collect_metrics__night-20261223-safe~2.case",
   "agno__models_openrouter_openrouter___parse_provider_response__grown-getattr-mutate.case",
   "agno__models_openrouter_openrouter___parse_provider_response__grown-getattr.case",
   "agno__models_openrouter_openrouter___parse_provider_response__grown-helper-mutate.case",
@@ -132,6 +142,7 @@
   "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__night-20261222-safe~16.case",
   "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__night-20261222-safe~20.case",
   "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__night-20261222-safe~42.case",
+  "camel__camel_agents_chat_agent___process_stream_chunks_with_accumulator__night-20261223-mutate~11.case",
   "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__grown-getattr-mutate.case",
   "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__grown-getattr.case",
   "camel__camel_models__interleaved_thinking_mixin___extract_reasoning__grown-helper-mutate.case",
@@ -186,7 +197,8 @@
   "camel__camel_models_gemini_model__thought_preserving_generator__grown-walrus-mutate.case",
   "camel__camel_models_gemini_model__thought_preserving_generator__grown-walrus.case",
   "camel__camel_models_gemini_model__thought_preserving_generator__night-20261222-safe~32.case",
-  "camel__camel_models_gemini_model__thought_preserving_generator__night-20261222-safe~44.case"
+  "camel__camel_models_gemini_model__thought_preserving_generator__night-20261222-safe~44.case",
+  "camel__camel_models_gemini_model__thought_preserving_generator__night-20261223-mutate~5.case"
  ],
  "wild_right": [
   "wild__567-labs__instructor__examples_partial_streaming_benchmark__benchmark_raw_stream.case",
@@ -299,7 +311,11 @@
   "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-konko_llama_index_llms_konko_base___stream_chat.case",
   "wild__run-llama__llama_index__llama-index-integrations_llms_llama-index-llms-konko_llama_index_llms_konko_base___stream_complete.case",
   "wild__stanfordnlp__dspy__dspy_adapters_types_citation__parse_stream_chunk.case",
-  "wild__stanfordnlp__dspy__dspy_streaming_streaming_listener__receive.case"
+  "wild__stanfordnlp__dspy__dspy_streaming_streaming_listener__receive.case",
+  "wild__zou-group__textgrad__textgrad_engine_experimental_openai__openai_call.case",
+  "wild__zou-group__textgrad__textgrad_engine_openai___generate_from_multiple_input.case",
+  "wild__zou-group__textgrad__textgrad_engine_openai___generate_from_single_prompt.case",
+  "wild__zou-group__textgrad__textgrad_engine_together__generate.case"
  ],
  "self_right": [
   "bare_except__test_pipeline__611.case",
@@ -370,6 +386,7 @@
   "rb__agno-agi__agno__libs_agno_agno_os_routers_company_runs__get_company_runs_router.start_task.case",
   "rb__agno-agi__agno__libs_agno_agno_os_routers_filesystem_utils___listed_filesystem_ids.case",
   "rb__agno-agi__agno__libs_agno_agno_os_routers_knowledge_knowledge__process_content.case",
+  "rb__agno-agi__agno__libs_agno_agno_registry_registry__Registry._is_duplicate_tool.case",
   "rb__agno-agi__agno__libs_agno_agno_sandbox_agentcore_server___load_claim.case",
   "rb__agno-agi__agno__libs_agno_agno_sandbox_runtime___start.case",
   "rb__agno-agi__agno__libs_agno_agno_sandbox_runtime___worker.case",

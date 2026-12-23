@@ -855,8 +855,13 @@ def _is_probe_expr(expr: object) -> bool:
             return True
         return False
     if isinstance(expr, _ast.Compare):
-        return _is_probe_expr(expr.left) and all(
-            _is_probe_expr(c) for c in expr.comparators
+        # `a is b` can't raise; `a == b` runs a.__eq__, which can, unless one side
+        # is a literal the comparison is against.
+        sides = [expr.left, *expr.comparators]
+        if not all(_is_probe_expr(c) for c in sides):
+            return False
+        return all(isinstance(op, (_ast.Is, _ast.IsNot)) for op in expr.ops) or any(
+            isinstance(c, _ast.Constant) for c in sides
         )
     if isinstance(expr, _ast.BoolOp):
         return all(_is_probe_expr(v) for v in expr.values)

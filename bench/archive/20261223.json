@@ -1,0 +1,50 @@
+[
+ {
+  "cand": "cand_0",
+  "grown": 198,
+  "wild": 115,
+  "self": 244,
+  "held": 24,
+  "changed": [
+   "failure_mode.py:_is_probe_expr"
+  ],
+  "novelty": [
+   "NOVEL",
+   "NOVEL"
+  ],
+  "new_shape": true,
+  "diff": "bench/archive/20261223/cand_0.diff"
+ },
+ {
+  "cand": "cand_1",
+  "grown": 198,
+  "wild": 115,
+  "self": 244,
+  "held": 24,
+  "changed": [
+   "failure_mode.py:_is_probe_expr"
+  ],
+  "novelty": [
+   "NOVEL",
+   "NOVEL"
+  ],
+  "new_shape": true,
+  "diff": "bench/archive/20261223/cand_1.diff"
+ },
+ {
+  "cand": "cand_2",
+  "grown": 198,
+  "wild": 115,
+  "self": 244,
+  "held": 24,
+  "changed": [
+   "failure_mode.py:_scan_file_bare_except"
+  ],
+  "novelty": [
+   "NOVEL",
+   "NOVEL"
+  ],
+  "new_shape": true,
+  "diff": "bench/archive/20261223/cand_2.diff"
+ }
+]

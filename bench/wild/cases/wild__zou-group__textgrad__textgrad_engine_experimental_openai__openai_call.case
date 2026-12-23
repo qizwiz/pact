@@ -1,0 +1,16 @@
+def openai_call(self, user_content, system_prompt, temperature, max_tokens, top_p):
+    response = self.client.chat.completions.create(
+        model=self.model_string,
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content},
+        ],
+        frequency_penalty=0,
+        presence_penalty=0,
+        stop=None,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        top_p=top_p,
+    )
+
+    return response.choices[0].message.content

@@ -14,3 +14,4 @@ reads (see LABELING.md); the code itself is the original authors'.
 - https://github.com/openai/swarm at 6af0b4caf37d, MIT: 4 function(s)
 - https://github.com/run-llama/llama_index at 7735c135639c, MIT: 30 function(s)
 - https://github.com/stanfordnlp/dspy at 58e19f92fea5, MIT: 2 function(s)
+- https://github.com/zou-group/textgrad at 75e912e21086, MIT: 4 function(s)

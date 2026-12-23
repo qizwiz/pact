@@ -1,0 +1,16 @@
+--- a/failure_mode.py
++++ b/failure_mode.py
+@@ -855,8 +855,11 @@
+             return True
+         return False
+     if isinstance(expr, _ast.Compare):
+-        return _is_probe_expr(expr.left) and all(
+-            _is_probe_expr(c) for c in expr.comparators
++        # Only identity can't run user code: ==, <, in call __eq__, __lt__,
++        # __contains__, which may raise for reasons worth seeing.
++        return all(isinstance(op, (_ast.Is, _ast.IsNot)) for op in expr.ops) and (
++            _is_probe_expr(expr.left)
++            and all(_is_probe_expr(c) for c in expr.comparators)
+         )
+     if isinstance(expr, _ast.BoolOp):
+         return all(_is_probe_expr(v) for v in expr.values)
