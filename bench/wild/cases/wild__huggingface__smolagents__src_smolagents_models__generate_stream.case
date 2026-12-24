@@ -1,0 +1,49 @@
+def generate_stream(
+    self,
+    messages: list[ChatMessage | dict],
+    stop_sequences: list[str] | None = None,
+    response_format: dict[str, str] | None = None,
+    tools_to_call_from: list[Tool] | None = None,
+    **kwargs,
+) -> Generator[ChatMessageStreamDelta]:
+    completion_kwargs = self._prepare_completion_kwargs(
+        messages=messages,
+        stop_sequences=stop_sequences,
+        response_format=response_format,
+        tools_to_call_from=tools_to_call_from,
+        model=self.model_id,
+        **self._get_credentials_kwargs(),
+        custom_role_conversions=self.custom_role_conversions,
+        convert_images_to_image_urls=True,
+        **kwargs,
+    )
+    self._apply_rate_limit()
+    usage = None
+    for event in self.retryer(
+        self.client.completion, **completion_kwargs, stream=True, stream_options={"include_usage": True}
+    ):
+        if getattr(event, "usage", None):
+            # Usage is a total for the whole request: some providers repeat it on every chunk.
+            usage = event.usage
+        if event.choices:
+            choice = event.choices[0]
+            if choice.delta:
+                yield ChatMessageStreamDelta(
+                    content=choice.delta.content,
+                    tool_calls=[
+                        ChatMessageToolCallStreamDelta(
+                            index=delta.index,
+                            id=delta.id,
+                            type=delta.type,
+                            function=delta.function,
+                        )
+                        for delta in choice.delta.tool_calls
+                    ]
+                    if choice.delta.tool_calls
+                    else None,
+                )
+            else:
+                if not getattr(choice, "finish_reason", None):
+                    raise ValueError(f"No content or tool calls in event: {event}")
+    if usage is not None:
+        yield self._stream_usage_delta(usage)

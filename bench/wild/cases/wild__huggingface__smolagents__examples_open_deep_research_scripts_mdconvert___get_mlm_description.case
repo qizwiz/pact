@@ -1,0 +1,31 @@
+def _get_mlm_description(self, local_path, extension, client, model, prompt=None):
+    if prompt is None or prompt.strip() == "":
+        prompt = "Write a detailed caption for this image."
+
+    sys.stderr.write(f"MLM Prompt:\n{prompt}\n")
+
+    data_uri = ""
+    with open(local_path, "rb") as image_file:
+        content_type, encoding = mimetypes.guess_type("_dummy" + extension)
+        if content_type is None:
+            content_type = "image/jpeg"
+        image_base64 = base64.b64encode(image_file.read()).decode("utf-8")
+        data_uri = f"data:{content_type};base64,{image_base64}"
+
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": prompt},
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": data_uri,
+                    },
+                },
+            ],
+        }
+    ]
+
+    response = client.chat.completions.create(model=model, messages=messages)
+    return response.choices[0].message.content

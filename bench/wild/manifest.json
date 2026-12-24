@@ -918,5 +918,29 @@
   "source": "zou-group/textgrad@75e912e21086:textgrad/engine_experimental/openai.py:46",
   "licence": "MIT",
   "reason": "API result response.choices[0] read with no length/truth test, try/except, or early return"
+ },
+ {
+  "case": "wild__huggingface__smolagents__examples_open_deep_research_scripts_mdconvert___get_mlm_description.case",
+  "label": "BUG",
+  "family": "wild-smolagents",
+  "source": "huggingface/smolagents@536e43b8d73c:examples/open_deep_research/scripts/mdconvert.py:727",
+  "licence": "Apache-2.0",
+  "reason": "response.choices[0] read right after the API call with no length/truth test or except"
+ },
+ {
+  "case": "wild__huggingface__smolagents__src_smolagents_models__generate.case",
+  "label": "SAFE",
+  "family": "wild-smolagents",
+  "source": "huggingface/smolagents@536e43b8d73c:src/smolagents/models.py:1387",
+  "licence": "Apache-2.0",
+  "reason": "if not response.choices: raise precedes every response.choices[0] read"
+ },
+ {
+  "case": "wild__huggingface__smolagents__src_smolagents_models__generate_stream.case",
+  "label": "SAFE",
+  "family": "wild-smolagents",
+  "source": "huggingface/smolagents@536e43b8d73c:src/smolagents/models.py:1431",
+  "licence": "Apache-2.0",
+  "reason": "event.choices[0] read only inside if event.choices: truth test"
  }
 ]

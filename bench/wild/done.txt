@@ -2,6 +2,7 @@
 crewAIInc/crewAI
 eosphoros-ai/DB-GPT
 geekan/MetaGPT
+huggingface/smolagents
 langchain-ai/langchain
 lm-sys/FastChat
 microsoft/promptflow

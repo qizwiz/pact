@@ -8,6 +8,7 @@ reads (see LABELING.md); the code itself is the original authors'.
 - https://github.com/crewAIInc/crewAI at 2bb1c263cc92, MIT: 11 function(s)
 - https://github.com/eosphoros-ai/DB-GPT at 95e9ea01b2e6, MIT: 8 function(s)
 - https://github.com/geekan/MetaGPT at 11cdf466d042, MIT: 6 function(s)
+- https://github.com/huggingface/smolagents at 536e43b8d73c, Apache-2.0: 3 function(s)
 - https://github.com/langchain-ai/langchain at 1c0963049474, MIT: 3 function(s)
 - https://github.com/lm-sys/FastChat at 587d5cfa1609, Apache-2.0: 5 function(s)
 - https://github.com/microsoft/promptflow at 33a68c9d3cf3, MIT: 26 function(s)
