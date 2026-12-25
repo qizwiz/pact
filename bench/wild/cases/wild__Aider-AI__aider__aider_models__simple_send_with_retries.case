@@ -1,0 +1,44 @@
+def simple_send_with_retries(self, messages):
+    from aider.exceptions import LiteLLMExceptions
+
+    litellm_ex = LiteLLMExceptions()
+    if "deepseek-reasoner" in self.name:
+        messages = ensure_alternating_roles(messages)
+    retry_delay = 0.125
+
+    if self.verbose:
+        dump(messages)
+
+    while True:
+        try:
+            kwargs = {
+                "messages": messages,
+                "functions": None,
+                "stream": False,
+            }
+
+            _hash, response = self.send_completion(**kwargs)
+            if not response or not hasattr(response, "choices") or not response.choices:
+                return None
+            res = response.choices[0].message.content
+            from aider.reasoning_tags import remove_reasoning_content
+
+            return remove_reasoning_content(res, self.reasoning_tag)
+
+        except litellm_ex.exceptions_tuple() as err:
+            ex_info = litellm_ex.get_ex_info(err)
+            print(str(err))
+            if ex_info.description:
+                print(ex_info.description)
+            should_retry = ex_info.retry
+            if should_retry:
+                retry_delay *= 2
+                if retry_delay > RETRY_TIMEOUT:
+                    should_retry = False
+            if not should_retry:
+                return None
+            print(f"Retrying in {retry_delay:.1f} seconds...")
+            time.sleep(retry_delay)
+            continue
+        except AttributeError:
+            return None

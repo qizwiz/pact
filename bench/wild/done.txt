@@ -1,4 +1,5 @@
 567-labs/instructor
+Aider-AI/aider
 crewAIInc/crewAI
 eosphoros-ai/DB-GPT
 geekan/MetaGPT

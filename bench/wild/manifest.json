@@ -942,5 +942,29 @@
   "source": "huggingface/smolagents@536e43b8d73c:src/smolagents/models.py:1431",
   "licence": "Apache-2.0",
   "reason": "event.choices[0] read only inside if event.choices: truth test"
+ },
+ {
+  "case": "wild__Aider-AI__aider__aider_coders_base_coder__show_send_output.case",
+  "label": "SAFE",
+  "family": "wild-aider",
+  "source": "Aider-AI/aider@5dc9490bb35f:aider/coders/base_coder.py:1836",
+  "licence": "Apache-2.0",
+  "reason": "early return on \"if not completion.choices\" precedes every choices[0] read"
+ },
+ {
+  "case": "wild__Aider-AI__aider__aider_coders_base_coder__show_send_output_stream.case",
+  "label": "SAFE",
+  "family": "wild-aider",
+  "source": "Aider-AI/aider@5dc9490bb35f:aider/coders/base_coder.py:1900",
+  "licence": "Apache-2.0",
+  "reason": "each chunk with len(chunk.choices)==0 is skipped by continue before any choices[0] read"
+ },
+ {
+  "case": "wild__Aider-AI__aider__aider_models__simple_send_with_retries.case",
+  "label": "SAFE",
+  "family": "wild-aider",
+  "source": "Aider-AI/aider@5dc9490bb35f:aider/models.py:1039",
+  "licence": "Apache-2.0",
+  "reason": "returns None when \"not response.choices\" before the only choices[0] read"
  }
 ]
