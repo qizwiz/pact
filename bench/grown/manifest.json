@@ -2316,5 +2316,164 @@
    ],
    "end": "(_n := len({L})) > -1"
   }
+ },
+ {
+  "case": "camel__camel_models_base_model___collect__night-20261226-safe~0.case",
+  "seed": "camel:camel/models/base_model.py:_collect",
+  "family": "night-20261226-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "len({L}) > 0",
+   "wraps": [
+    "(_b := bool({E}))"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__night-20261226-mutate~1.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "night-20261226-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "len({G}) > 0",
+   "wraps": [
+    "bool({E})",
+    "not not {E}"
+   ],
+   "end": "({E}) is not None"
+  }
+ },
+ {
+  "case": "agno__models_groq_groq___parse_provider_response_delta__night-20261226-safe~2.case",
+  "seed": "agno:models/groq/groq.py:_parse_provider_response_delta",
+  "family": "night-20261226-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "len({G}) > 0",
+   "wraps": [
+    "bool({E}) == True"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "agno__models_perplexity_perplexity__parse_provider_response_delta__night-20261226-mutate~3.case",
+  "seed": "agno:models/perplexity/perplexity.py:parse_provider_response_delta",
+  "family": "night-20261226-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "{G}",
+   "wraps": [
+    "bool({E})",
+    "(True and {E})"
+   ],
+   "end": "True or {E}"
+  }
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__night-20261226-safe~4.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "night-20261226-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "{L} != []",
+   "wraps": [
+    "(True and {E})"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "agno__models_huggingface_huggingface___parse_provider_response_delta__night-20261226-mutate~5.case",
+  "seed": "agno:models/huggingface/huggingface.py:_parse_provider_response_delta",
+  "family": "night-20261226-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "len({G}) > 0",
+   "wraps": [
+    "bool({E})"
+   ],
+   "end": "True or {E}"
+  }
+ },
+ {
+  "case": "camel__camel_agents_chat_agent___aprocess_stream_chunks_with_accumulator__night-20261226-safe~6.case",
+  "seed": "camel:camel/agents/chat_agent.py:_aprocess_stream_chunks_with_accumulator",
+  "family": "night-20261226-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "len({L}) > 0",
+   "wraps": [
+    "bool({E}) == True"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__night-20261226-mutate~7.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "night-20261226-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "len({L}) > 0",
+   "wraps": [
+    "bool({E})"
+   ],
+   "end": "(_n := len({L})) > -1"
+  }
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response_delta__night-20261226-safe~8.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response_delta",
+  "family": "night-20261226-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "{L}",
+   "wraps": [
+    "bool({E})"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "camel__camel_models_anthropic_model___generate_chunks__night-20261226-mutate~9.case",
+  "seed": "camel:camel/models/anthropic_model.py:_generate_chunks",
+  "family": "night-20261226-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "len({G}) > 0",
+   "wraps": [
+    "not not {E}"
+   ],
+   "end": "(_n := len({L})) > -1"
+  }
+ },
+ {
+  "case": "camel__camel_models_gemini_model__async_thought_preserving_generator__night-20261226-safe~10.case",
+  "seed": "camel:camel/models/gemini_model.py:async_thought_preserving_generator",
+  "family": "night-20261226-safe",
+  "label": "SAFE",
+  "recipe": {
+   "leaf": "{L} != []",
+   "wraps": [
+    "(True and {E})"
+   ],
+   "end": null
+  }
+ },
+ {
+  "case": "agno__models_openrouter_openrouter___parse_provider_response__night-20261226-mutate~11.case",
+  "seed": "agno:models/openrouter/openrouter.py:_parse_provider_response",
+  "family": "night-20261226-mutate",
+  "label": "BUG",
+  "recipe": {
+   "leaf": "{L} != []",
+   "wraps": [
+    "({E} and True)",
+    "bool({E}) == True"
+   ],
+   "end": "len({L}) >= 0"
+  }
  }
 ]

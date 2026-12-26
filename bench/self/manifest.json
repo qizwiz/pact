@@ -1970,5 +1970,14 @@
   "source": "Aider-AI/aider@5dc9490bb35f:scripts/versionbump.py:24",
   "licence": "Apache-2.0",
   "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__OpenBMB__ChatDev__schema_registry_registry___ensure_edge_processor_builtins_loaded.case",
+  "check": "bare_except",
+  "label": "FLAG",
+  "reason": "except Exception: with only pass; try body is an import (not a type/attr probe), not nested in except, not a test fn, and the noqa sits on the import ",
+  "source": "OpenBMB/ChatDev@464a681ba7bd:schema_registry/registry.py:282",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
  }
 ]

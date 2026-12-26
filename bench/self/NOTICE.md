@@ -22,3 +22,4 @@ The `tool__*` cases are functions copied unchanged from the repositories and com
 - https://github.com/camel-ai/camel at 09d0ffaf6d20, Apache-2.0: 2 function(s)
 - https://github.com/agno-agi/agno at 2b8fadef9a9b, Apache-2.0: 18 function(s)
 - https://github.com/Aider-AI/aider at 5dc9490bb35f, Apache-2.0: 6 function(s)
+- https://github.com/OpenBMB/ChatDev at 464a681ba7bd, Apache-2.0: 1 function(s)

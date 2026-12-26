@@ -1,0 +1,27 @@
+def _append_chat_response_output(self, timeline: List[Any], response: Any) -> None:
+    """Add chat response to timeline, preserving tool_calls (Chat API compatible)."""
+    msg = response.choices[0].message
+    content = self._strip_thinking_tokens(msg.content or "")
+    assistant_msg = {
+        "role": "assistant",
+        "content": content
+    }
+
+    if getattr(msg, "tool_calls", None):
+        assistant_msg["tool_calls"] = []
+        for idx, tc in enumerate(msg.tool_calls):
+            function_name = tc.function.name
+            arguments = tc.function.arguments or ""
+            if not isinstance(arguments, str):
+                arguments = str(arguments)
+            call_id = tc.id or self._build_tool_call_id(function_name, arguments, fallback_prefix=f"tool_call_{idx}")
+            assistant_msg["tool_calls"].append({
+                "id": call_id,
+                "type": "function",
+                "function": {
+                    "name": function_name,
+                    "arguments": arguments,
+                },
+            })
+
+    timeline.append(assistant_msg)

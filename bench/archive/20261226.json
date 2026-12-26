@@ -1,0 +1,18 @@
+[
+ {
+  "cand": "cand_0",
+  "grown": 234,
+  "wild": 122,
+  "self": 245,
+  "held": 24,
+  "changed": [
+   "failure_mode.py:_is_probe_stmt"
+  ],
+  "novelty": [
+   "NOVEL",
+   "NOVEL"
+  ],
+  "new_shape": true,
+  "diff": "bench/archive/20261226/cand_0.diff"
+ }
+]
