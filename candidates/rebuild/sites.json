@@ -1,0 +1,18 @@
+[
+ {
+  "case": "rb__OpenBMB__ChatDev__schema_registry_registry___ensure_edge_processor_builtins_loaded.case",
+  "check": "bare_except",
+  "repo": "OpenBMB/ChatDev",
+  "commit": "464a681ba7bda869db97a50c5fa707c9a0fb57a0",
+  "path": "schema_registry/registry.py",
+  "line": 282,
+  "licence": "Apache-2.0",
+  "votes": {
+   "pact": false,
+   "rebuild_1": true,
+   "rebuild_2": true,
+   "rebuild_3": true,
+   "rebuild_4": true
+  }
+ }
+]

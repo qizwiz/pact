@@ -1,0 +1,11 @@
+[
+ {
+  "case": "wild__OpenBMB__ChatDev__runtime_node_agent_providers_openai_provider___append_chat_response_output.case",
+  "repo": "OpenBMB/ChatDev",
+  "commit": "464a681ba7bda869db97a50c5fa707c9a0fb57a0",
+  "path": "runtime/node/agent/providers/openai_provider.py",
+  "line": 405,
+  "func": "_append_chat_response_output",
+  "licence": "Apache-2.0"
+ }
+]

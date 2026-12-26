@@ -1,0 +1,10 @@
+[
+ {
+  "case": "wild__OpenBMB__ChatDev__runtime_node_agent_providers_openai_provider___append_chat_response_output.case",
+  "label": "BUG",
+  "family": "wild-ChatDev",
+  "source": "OpenBMB/ChatDev@464a681ba7bd:runtime/node/agent/providers/openai_provider.py:405",
+  "licence": "Apache-2.0",
+  "reason": "response.choices[0] read unconditionally on a parameter with no length/truth test, early return or IndexError handler"
+ }
+]

@@ -1,0 +1,22 @@
+{
+ "cand_0": {
+  "special": [
+   "GENERAL",
+   "GENERAL"
+  ],
+  "novel": [
+   "NOVEL",
+   "NOVEL"
+  ]
+ },
+ "cand_1": {
+  "special": [
+   "SPECIAL",
+   "SPECIAL"
+  ],
+  "novel": [
+   "NOVEL",
+   "NOVEL"
+  ]
+ }
+}

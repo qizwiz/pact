@@ -1,0 +1,1 @@
+rb__OpenBMB__ChatDev__schema_registry_registry___ensure_edge_processor_builtins_loaded.case	BUG	except Exception: with only pass; try body is an import (not a type/attr probe), not nested in except, not a test fn, and the noqa sits on the import line, not the except line

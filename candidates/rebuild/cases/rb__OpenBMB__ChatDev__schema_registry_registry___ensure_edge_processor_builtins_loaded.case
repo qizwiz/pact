@@ -1,0 +1,9 @@
+def _ensure_edge_processor_builtins_loaded() -> None:
+    global _edge_processor_builtins_loaded
+    if _edge_processor_builtins_loaded:
+        return
+    try:
+        import runtime.edge.processors.builtin_types  # noqa: F401
+    except Exception:
+        pass
+    _edge_processor_builtins_loaded = True
