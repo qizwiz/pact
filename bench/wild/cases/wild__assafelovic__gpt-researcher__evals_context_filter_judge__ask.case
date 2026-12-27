@@ -1,0 +1,5 @@
+async def ask(model: str, prompt: str) -> str:
+    async with SEM:
+        response = await client.chat.completions.create(
+            model=model, messages=[{"role": "user", "content": prompt}])
+    return response.choices[0].message.content.strip()

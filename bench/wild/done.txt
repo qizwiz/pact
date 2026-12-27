@@ -1,6 +1,7 @@
 567-labs/instructor
 Aider-AI/aider
 OpenBMB/ChatDev
+assafelovic/gpt-researcher
 crewAIInc/crewAI
 eosphoros-ai/DB-GPT
 geekan/MetaGPT

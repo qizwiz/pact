@@ -974,5 +974,13 @@
   "source": "OpenBMB/ChatDev@464a681ba7bd:runtime/node/agent/providers/openai_provider.py:405",
   "licence": "Apache-2.0",
   "reason": "response.choices[0] read unconditionally on a parameter with no length/truth test, early return or IndexError handler"
+ },
+ {
+  "case": "wild__assafelovic__gpt-researcher__evals_context_filter_judge__ask.case",
+  "label": "BUG",
+  "family": "wild-gpt-researcher",
+  "source": "assafelovic/gpt-researcher@5a97acc4c0b6:evals/context_filter/judge.py:35",
+  "licence": "Apache-2.0",
+  "reason": "response.choices[0] read straight from an API result with no length test, early return or except"
  }
 ]

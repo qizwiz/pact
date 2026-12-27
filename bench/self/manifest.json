@@ -1979,5 +1979,23 @@
   "source": "OpenBMB/ChatDev@464a681ba7bd:schema_registry/registry.py:282",
   "licence": "Apache-2.0",
   "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__assafelovic__gpt-researcher__evals_quality_eval_perturbation__main.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 4 json.loads(FIXTURES.read_text()) unguarded; FIXTURES is a module name, no .json literal in this function, exists() check is not a guard",
+  "source": "assafelovic/gpt-researcher@5a97acc4c0b6:evals/quality_eval/perturbation.py:204",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
+ },
+ {
+  "case": "rb__assafelovic__gpt-researcher__evals_quality_eval_run_eval___load_queries.case",
+  "check": "json_loads_unguarded",
+  "label": "FLAG",
+  "reason": "line 6 json.loads(line.strip()) unguarded, not a test function, file is module constant QUERIES_FILE with no .json literal in the function",
+  "source": "assafelovic/gpt-researcher@5a97acc4c0b6:evals/quality_eval/run_eval.py:58",
+  "licence": "Apache-2.0",
+  "origin": "rebuild-disagreement"
  }
 ]

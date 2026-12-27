@@ -1,0 +1,70 @@
+async def main():
+    if not FIXTURES.exists():
+        raise SystemExit(f"Fixtures not found: {FIXTURES}\nGenerate them first (3 gpt-4o reports).")
+    fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
+    print(f"Loaded {len(fixtures)} fixtures: {[f['topic'] for f in fixtures]}\n")
+
+    # --- citation_faithfulness: remove inline body citations (zero-cost) ---
+    print("=== citation_faithfulness  (remove inline body citations) ===")
+    print(_header())
+    for fx in fixtures:
+        vals = [
+            metrics.citation_faithfulness(
+                degrade_citations(fx["report"], f), fx["sources"], context=fx["context"]
+            )["citation_faithfulness"]
+            for f in FRACTIONS
+        ]
+        print(_row(fx["topic"], vals))
+
+    # --- source_diversity: collapse domains (zero-cost) ---
+    print("\n=== source_diversity  (collapse onto one domain) ===")
+    print(_header())
+    for fx in fixtures:
+        vals = [
+            metrics.source_diversity(degrade_diversity(fx["sources"], f))["diversity_ratio"]
+            for f in FRACTIONS
+        ]
+        print(_row(fx["topic"], vals))
+
+    # --- source_authority: swap to low-authority (LLM-scored) ---
+    from evals.grader import build_grader_model
+    grader = build_grader_model()
+    print(f"\nGrader model: {grader.model_name}")
+    print("\n=== source_authority  (swap to low-authority, LLM-scored) ===")
+    print(_header())
+    for fx in fixtures:
+        vals = []
+        for f in FRACTIONS:
+            r = await metrics.source_authority(degrade_authority(fx["sources"], f), grader_model=grader)
+            vals.append(r["avg_authority_score"])
+        print(_row(fx["topic"], vals))
+
+    # --- subtopic_coverage: remove sections, against a FIXED subtopic set ---
+    print("\n=== subtopic_coverage  (remove report sections, fixed subtopics) ===")
+    print(_header())
+    for fx in fixtures:
+        # Generate expected subtopics ONCE (from the full report), then reuse
+        # them for every degradation level so coverage isn't confounded by
+        # re-generation drift.
+        base      = await metrics.subtopic_coverage(fx["query"], fx["report"], grader)
+        subtopics = base.get("expected_subtopics", [])
+        vals = []
+        for f in FRACTIONS:
+            r = await metrics.subtopic_coverage(
+                fx["query"], degrade_subtopics(fx["report"], f), grader, subtopics=subtopics)
+            vals.append(r.get("subtopic_coverage_rate"))
+        print(_row(fx["topic"], vals))
+
+    # --- unsupported_claim: corrupt a FIXED claim set (expect RISE) ---
+    print("\n=== unsupported_claim  (corrupt fixed claim set, expect RISE) ===")
+    print(_header())
+    for fx in fixtures:
+        # Extract claims ONCE, then corrupt a growing subset of the SAME set.
+        base   = await metrics.unsupported_claim(fx["report"], fx["context"], grader)
+        claims = [c["claim"] for c in base.get("breakdown", [])]
+        vals = []
+        for f in FRACTIONS:
+            r = await metrics.unsupported_claim(
+                fx["report"], fx["context"], grader, claims=corrupt_claims(claims, f))
+            vals.append(r.get("unsupported_claim_rate"))
+        print(_row(fx["topic"], vals, increasing=True))

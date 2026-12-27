@@ -1,0 +1,8 @@
+def _load_queries(n: int) -> list[str]:
+    import random
+    queries = []
+    with open(QUERIES_FILE, encoding="utf-8") as f:
+        for line in f:
+            data = json.loads(line.strip())
+            queries.append(data["question"])
+    return random.sample(queries, min(n, len(queries)))
