@@ -1,6 +1,7 @@
 567-labs/instructor
 Aider-AI/aider
 OpenBMB/ChatDev
+TransformerOptimus/SuperAGI
 assafelovic/gpt-researcher
 crewAIInc/crewAI
 eosphoros-ai/DB-GPT

@@ -982,5 +982,13 @@
   "source": "assafelovic/gpt-researcher@5a97acc4c0b6:evals/context_filter/judge.py:35",
   "licence": "Apache-2.0",
   "reason": "response.choices[0] read straight from an API result with no length test, early return or except"
+ },
+ {
+  "case": "wild__TransformerOptimus__SuperAGI__superagi_llms_openai__chat_completion.case",
+  "label": "SAFE",
+  "family": "wild-SuperAGI",
+  "source": "TransformerOptimus/SuperAGI@c3c1982e7bd6:superagi/llms/openai.py:73",
+  "licence": "MIT",
+  "reason": "choices[0] read is inside try whose broad except Exception returns an error dict, so an IndexError on empty choices is handled"
  }
 ]
