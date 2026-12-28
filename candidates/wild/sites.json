@@ -1,0 +1,11 @@
+[
+ {
+  "case": "wild__TransformerOptimus__SuperAGI__superagi_llms_openai__chat_completion.case",
+  "repo": "TransformerOptimus/SuperAGI",
+  "commit": "c3c1982e7bd6a11cfed53c5a193ea502f924b1b6",
+  "path": "superagi/llms/openai.py",
+  "line": 73,
+  "func": "chat_completion",
+  "licence": "MIT"
+ }
+]

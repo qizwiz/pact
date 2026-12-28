@@ -1,0 +1,10 @@
+[
+ {
+  "case": "wild__TransformerOptimus__SuperAGI__superagi_llms_openai__chat_completion.case",
+  "label": "SAFE",
+  "family": "wild-SuperAGI",
+  "source": "TransformerOptimus/SuperAGI@c3c1982e7bd6:superagi/llms/openai.py:73",
+  "licence": "MIT",
+  "reason": "choices[0] read is inside try whose broad except Exception returns an error dict, so an IndexError on empty choices is handled"
+ }
+]

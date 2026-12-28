@@ -1,0 +1,1 @@
+wild__TransformerOptimus__SuperAGI__superagi_llms_openai__chat_completion.case	SAFE	response.choices[0] read is inside try; broad "except Exception" catches IndexError and returns an error dict
